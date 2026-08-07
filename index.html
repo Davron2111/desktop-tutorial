@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>POLICE OS T3 — Единый Диспетчерский Центр 911</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --navy: #0B1C2C;
+      --navy-mid: #12263A;
+      --navy-light: #1A3348;
+      --navy-hover: #1F3A52;
+      --gold: #C9A227;
+      --gold-dim: rgba(201,162,39,0.15);
+      --red: #C0392B;
+      --red-dark: #922B21;
+      --green: #1E8449;
+      --green-bright: #27AE60;
+      --teal: #148F77;
+      --blue: #2471A3;
+      --blue-light: #3498DB;
+      --white: #FFFFFF;
+      --gray: #85929E;
+      --gray-light: #AAB7B8;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.14);
+      --shadow: 0 4px 24px rgba(0,0,0,0.35);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--navy);
+      color: var(--white);
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    input, textarea, select { font-family: inherit; }
+
+    /* ========== LOGIN ========== */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(165deg, #08141F 0%, #0B1C2C 40%, #12263A 100%);
+      position: relative;
+    }
+    #login-screen::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% -10%, rgba(201,162,39,0.12) 0%, transparent 55%);
+      pointer-events: none;
+    }
+    .logo-shield {
+      width: 80px; height: 80px;
+      background: linear-gradient(145deg, #E8C547, var(--gold));
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 22px;
+      font-size: 26px; font-weight: 800; color: var(--navy);
+      box-shadow: 0 8px 32px rgba(201,162,39,0.35);
+    }
+    .app-title { font-size: 34px; font-weight: 800; letter-spacing: -0.6px; margin-bottom: 8px; }
+    .app-sub { color: var(--gray); font-size: 14px; margin-bottom: 36px; text-align: center; max-width: 340px; line-height: 1.5; }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 480px; }
+    .role-grid .role-btn:last-child:nth-child(odd) { grid-column: 1 / -1; max-width: 240px; margin: 0 auto; width: 100%; }
+    .role-btn {
+      background: var(--navy-mid);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 14px;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .role-btn:hover { background: var(--navy-light); border-color: var(--gold); transform: translateY(-3px); box-shadow: var(--shadow); }
+    .role-btn .icon { font-size: 30px; margin-bottom: 10px; }
+    .role-btn .name { font-weight: 700; font-size: 14px; }
+    .role-btn .desc { font-size: 11px; color: var(--gray); margin-top: 5px; }
+    .role-btn.vip { border-color: rgba(201,162,39,0.45); background: linear-gradient(160deg, var(--navy-mid), rgba(201,162,39,0.08)); }
+    .role-btn.vip .name { color: var(--gold); }
+    .login-footer { margin-top: 40px; font-size: 11px; color: var(--gray); opacity: 0.7; }
+
+    /* ========== APP SHELL ========== */
+    #app { display: none; min-height: 100vh; flex-direction: column; }
+    .topbar {
+      background: var(--navy-mid);
+      border-bottom: 1px solid var(--border);
+      padding: 0 16px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 200;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-logo {
+      width: 30px; height: 30px;
+      background: var(--gold);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 800; color: var(--navy);
+    }
+    .topbar-title { font-weight: 700; font-size: 15px; }
+    .topbar-meta { display: flex; align-items: center; gap: 8px; margin-top: 1px; }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green-bright);
+      box-shadow: 0 0 8px var(--green-bright);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.45} }
+    .role-badge {
+      font-size: 11px; color: var(--gray-light);
+      background: rgba(255,255,255,0.06);
+      padding: 2px 9px; border-radius: 20px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .btn-icon {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--gray); width: 34px; height: 34px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .btn-icon:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-logout {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--gray); padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    }
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* ========== DISPATCHER LAYOUT ========== */
+    .disp-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr 340px;
+      height: calc(100vh - 56px);
+    }
+    @media (max-width: 1100px) {
+      .disp-layout { grid-template-columns: 60px 1fr 300px; }
+      .sidebar .nav-label, .sidebar .nav-section { display: none; }
+      .sidebar { padding: 12px 8px; }
+    }
+    @media (max-width: 800px) {
+      .disp-layout { grid-template-columns: 1fr; height: auto; }
+      .sidebar { display: none; }
+      .right-panel { max-height: 50vh; }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--navy-mid);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+      overflow-y: auto;
+    }
+    .nav-section {
+      font-size: 10px; font-weight: 700; color: var(--gray);
+      text-transform: uppercase; letter-spacing: 0.8px;
+      padding: 12px 10px 6px; margin-top: 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 9px;
+      color: var(--gray-light); font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; border: none; background: transparent; width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: var(--navy-hover); color: var(--white); }
+    .nav-item.active { background: var(--gold-dim); color: var(--gold); }
+    .nav-item .nav-icon { font-size: 16px; width: 22px; text-align: center; }
+    .nav-badge {
+      margin-left: auto; background: var(--red); color: white;
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 10px;
+    }
+
+    /* Center content */
+    .main-content {
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      background: var(--navy);
+    }
+    .content-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(18,38,58,0.6);
+    }
+    .content-header h2 { font-size: 16px; font-weight: 700; }
+    .content-header .tools { display: flex; gap: 8px; align-items: center; }
+
+    .map-wrap {
+      flex: 1; position: relative; min-height: 280px;
+    }
+    #map { width: 100%; height: 100%; }
+    .map-overlay {
+      position: absolute; top: 12px; left: 12px; z-index: 500;
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .map-badge {
+      background: rgba(11,28,44,0.92); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600;
+    }
+    .map-badge.green { border-color: rgba(30,132,73,0.5); color: #58d68d; }
+    .map-badge.red { border-color: rgba(192,57,43,0.6); color: #ff6b6b; }
+    .map-badge.gold { border-color: rgba(201,162,39,0.5); color: var(--gold); }
+
+    /* Right panel */
+    .right-panel {
+      background: var(--navy-mid);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+    }
+    .ptab {
+      flex: 1; padding: 12px 8px; text-align: center;
+      font-size: 12px; font-weight: 600; color: var(--gray);
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      cursor: pointer;
+    }
+    .ptab.active { color: var(--gold); border-bottom-color: var(--gold); }
+    .panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+
+    /* Call cards */
+    .call-card {
+      background: var(--navy);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .call-card:hover { border-color: var(--border-strong); }
+    .call-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(201,162,39,0.25); }
+    .call-card.critical { border-left: 3px solid var(--red); }
+    .call-card.assigned { border-left: 3px solid var(--blue); }
+    .call-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+    .call-type { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+    .call-type.simple { color: var(--blue-light); }
+    .call-type.critical { color: #ff6b6b; }
+    .call-time { font-size: 11px; color: var(--gray); }
+    .call-address { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+    .call-desc { font-size: 12px; color: var(--gray); line-height: 1.4; }
+    .call-meta { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+    .meta-tag {
+      font-size: 10px; background: rgba(255,255,255,0.06);
+      padding: 3px 8px; border-radius: 4px; color: var(--gray-light);
+    }
+
+    /* Unit cards */
+    .unit-card {
+      background: var(--navy);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      display: flex; gap: 12px; align-items: center;
+      transition: all 0.15s;
+    }
+    .unit-card:hover { border-color: var(--border-strong); }
+    .unit-card.selected { border-color: var(--gold); }
+    .unit-avatar {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--navy-light); display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0; position: relative;
+    }
+    .unit-status {
+      position: absolute; bottom: -2px; right: -2px;
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid var(--navy);
+    }
+    .unit-status.online { background: var(--green-bright); }
+    .unit-status.busy { background: var(--gold); }
+    .unit-status.offline { background: var(--gray); }
+    .unit-info { flex: 1; min-width: 0; }
+    .unit-name { font-weight: 600; font-size: 13px; }
+    .unit-rank { font-size: 11px; color: var(--gray); }
+    .unit-dist { font-size: 11px; color: var(--blue-light); margin-top: 2px; }
+
+    /* Action bar */
+    .action-bar {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+      background: rgba(0,0,0,0.15);
+    }
+    .btn {
+      border: none; border-radius: 10px;
+      padding: 11px 16px; font-weight: 600; font-size: 13px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: white; }
+    .btn-primary:hover:not(:disabled) { background: #1a5a8a; }
+    .btn-danger {
+      background: var(--red); color: white; font-size: 13px; padding: 13px;
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--red-dark); }
+    .btn-danger.pulse { animation: dangerPulse 1.6s infinite; }
+    @keyframes dangerPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(192,57,43,0.55); }
+      50% { box-shadow: 0 0 0 10px rgba(192,57,43,0); }
+    }
+    .btn-secondary {
+      background: transparent; border: 1px solid var(--border); color: var(--white);
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+    .btn-success { background: var(--green); color: white; }
+    .btn-success:hover:not(:disabled) { background: #196f3d; }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 7px; }
+
+    /* ========== DETAIL / CAM VIEW ========== */
+    .detail-panel {
+      background: var(--navy);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .detail-panel h4 { font-size: 12px; color: var(--gray); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .cam-preview {
+      background: #000; border-radius: 10px; aspect-ratio: 16/9;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      border: 2px solid var(--green);
+      margin-bottom: 10px;
+    }
+    .cam-live {
+      position: absolute; top: 8px; left: 8px;
+      background: var(--red); color: white; font-size: 10px; font-weight: 700;
+      padding: 3px 8px; border-radius: 4px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .cam-live::before {
+      content: ''; width: 6px; height: 6px; background: white; border-radius: 50%;
+      animation: pulse 1s infinite;
+    }
+    .cam-placeholder { color: var(--gray); font-size: 12px; text-align: center; }
+
+    /* ========== OFFICER VIEW ========== */
+    .officer-layout {
+      max-width: 440px; margin: 0 auto; padding: 16px;
+    }
+    .status-card {
+      background: var(--navy-mid); border-radius: 16px; padding: 20px;
+      margin-bottom: 14px; border: 1px solid var(--border);
+    }
+    .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .officer-name { font-size: 18px; font-weight: 700; }
+    .officer-rank { font-size: 12px; color: var(--gold); margin-top: 2px; }
+    .rating-big { text-align: right; }
+    .rating-big .val { font-size: 22px; font-weight: 800; color: var(--gold); }
+    .rating-big .lbl { font-size: 11px; color: var(--gray); }
+    .xp-bar {
+      height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-top: 8px;
+    }
+    .xp-fill {
+      height: 100%; background: linear-gradient(90deg, var(--gold), #e8c547);
+      border-radius: 4px; transition: width 0.5s;
+    }
+    .xp-text { font-size: 12px; color: var(--gray); margin-top: 6px; }
+    .shift-status {
+      display: flex; gap: 8px; margin-top: 14px;
+    }
+    .shift-pill {
+      flex: 1; text-align: center; padding: 8px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+    }
+    .shift-pill.active { background: rgba(30,132,73,0.2); border-color: var(--green); color: #58d68d; }
+
+    .incoming-call {
+      background: linear-gradient(135deg, #1a3a5c, #12263A);
+      border: 1px solid var(--blue); border-radius: 14px;
+      padding: 16px; margin-bottom: 14px;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .call-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-accept { background: var(--green); color: white; flex: 1; }
+    .btn-reject { background: transparent; border: 1px solid var(--red); color: var(--red); flex: 1; }
+
+    .section-title {
+      font-size: 12px; font-weight: 700; color: var(--gray);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin: 18px 0 10px;
+    }
+    .history-item {
+      background: var(--navy-mid); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .history-item .left { font-size: 13px; }
+    .history-item .right { font-size: 11px; color: var(--gray); }
+
+    /* ========== CITIZEN ========== */
+    .citizen-layout { max-width: 420px; margin: 0 auto; padding: 16px; }
+    .search-box {
+      background: var(--navy-mid); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 16px;
+      display: flex; gap: 10px; margin-bottom: 14px; align-items: center;
+    }
+    .search-box input {
+      flex: 1; background: transparent; border: none; color: white; font-size: 14px; outline: none;
+    }
+    .search-box input::placeholder { color: var(--gray); }
+    .officer-result {
+      background: var(--navy-mid); border-radius: 14px; padding: 20px;
+      border: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .stars { display: flex; gap: 6px; margin: 16px 0; justify-content: center; }
+    .star {
+      font-size: 34px; cursor: pointer; color: rgba(255,255,255,0.12);
+      transition: color 0.12s, transform 0.12s;
+    }
+    .star:hover { transform: scale(1.1); }
+    .star.active { color: var(--gold); }
+    .review-area {
+      width: 100%; background: var(--navy); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; color: white; font-size: 14px;
+      resize: none; min-height: 90px; margin-bottom: 12px; outline: none;
+    }
+    .review-area:focus { border-color: var(--gold); }
+    .protect-note {
+      font-size: 11px; color: var(--gray); text-align: center; margin-top: 12px;
+      background: rgba(201,162,39,0.08); border-radius: 8px; padding: 10px;
+    }
+
+    /* ========== GENERAL / ADMIN ========== */
+    .admin-layout { padding: 16px; max-width: 1100px; margin: 0 auto; }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--navy-mid); border-radius: 14px; padding: 18px;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 11px; color: var(--gray); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-value { font-size: 28px; font-weight: 800; margin: 6px 0 2px; }
+    .stat-trend { font-size: 11px; color: var(--gray); }
+
+    .admin-panels {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    }
+    @media (max-width: 800px) { .admin-panels { grid-template-columns: 1fr; } }
+    .admin-card {
+      background: var(--navy-mid); border-radius: 14px; padding: 18px;
+      border: 1px solid var(--border);
+    }
+    .admin-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .signal-item {
+      display: flex; gap: 12px; padding: 11px 0;
+      border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .signal-item:last-child { border-bottom: none; }
+    .signal-dot {
+      width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex-shrink: 0;
+    }
+    .signal-dot.green { background: var(--green-bright); }
+    .signal-dot.red { background: var(--red); }
+    .signal-dot.gold { background: var(--gold); }
+
+    .officer-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .officer-row:last-child { border-bottom: none; }
+    .or-avatar {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--navy-light); display: flex; align-items: center; justify-content: center;
+    }
+    .or-info { flex: 1; }
+    .or-name { font-weight: 600; font-size: 13px; }
+    .or-meta { font-size: 11px; color: var(--gray); }
+    .or-rating { font-weight: 700; color: var(--gold); font-size: 14px; }
+
+    /* ========== MODALS ========== */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72); backdrop-filter: blur(5px);
+      z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: var(--navy-mid); border-radius: 16px; padding: 24px;
+      max-width: 420px; width: 100%; border: 1px solid var(--border);
+      animation: modalIn 0.22s ease; box-shadow: var(--shadow);
+    }
+    @keyframes modalIn { from { opacity:0; transform:scale(0.94); } to { opacity:1; transform:scale(1); } }
+    .modal h3 { font-size: 18px; margin-bottom: 10px; }
+    .modal p { font-size: 14px; color: var(--gray-light); line-height: 1.55; margin-bottom: 8px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-actions .btn { flex: 1; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: var(--navy-light); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px 20px; font-size: 13px;
+      z-index: 2000; transition: transform 0.3s ease;
+      max-width: 90%; text-align: center; box-shadow: var(--shadow);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: var(--green); }
+    .toast.danger { border-color: var(--red); }
+    .toast.gold { border-color: var(--gold); }
+
+    .hidden { display: none !important; }
+    .empty-state {
+      text-align: center; padding: 40px 20px; color: var(--gray); font-size: 13px;
+    }
+
+    /* Simple tables for admin */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .data-table th {
+      text-align: left; padding: 8px 6px; color: var(--gray);
+      font-weight: 600; border-bottom: 1px solid var(--border); font-size: 11px;
+    }
+    .data-table td { padding: 9px 6px; border-bottom: 1px solid var(--border); }
+    .data-table tr:last-child td { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== LOGIN ==================== -->
+  <div id="login-screen">
+    <div class="logo-shield">T3</div>
+    <div class="app-title">POLICE OS T3</div>
+    <div class="app-sub">Интеллектуальная система оперативного управления<br>Аналог 911 · Душанбе · Таджикистан</div>
+    <div class="role-grid">
+      <div class="role-btn vip" onclick="login('owner')">
+        <div class="icon">👑</div>
+        <div class="name">Владелец</div>
+        <div class="desc">Полный контроль системы</div>
+      </div>
+      <div class="role-btn" onclick="login('admin')">
+        <div class="icon">🛡️</div>
+        <div class="name">Админ</div>
+        <div class="desc">Управление и модерация</div>
+      </div>
+      <div class="role-btn" onclick="login('dispatcher')">
+        <div class="icon">🎧</div>
+        <div class="name">Диспетчер 911</div>
+        <div class="desc">Единый центр реагирования</div>
+      </div>
+      <div class="role-btn" onclick="login('officer')">
+        <div class="icon">👮</div>
+        <div class="name">Cop Police</div>
+        <div class="desc">Сотрудник / патруль</div>
+      </div>
+      <div class="role-btn" onclick="login('citizen')">
+        <div class="icon">📱</div>
+        <div class="name">Пользователь</div>
+        <div class="desc">Жители · отзывы и жалобы</div>
+      </div>
+    </div>
+    <div class="login-footer">POLICE OS T3 · Прототип v1.3 · 5 ролей · Готов к БД</div>
+  </div>
+
+  <!-- ==================== APP ==================== -->
+  <div id="app">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-logo">T3</div>
+        <div>
+          <div class="topbar-title">POLICE OS T3</div>
+          <div class="topbar-meta">
+            <div class="status-dot"></div>
+            <span class="role-badge" id="role-label">Диспетчер</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn-icon" title="Уведомления" onclick="showNotifications()">🔔</button>
+        <button class="btn-logout" onclick="logout()">Выход</button>
+      </div>
+    </div>
+
+    <!-- ========== DISPATCHER ========== -->
+    <div id="view-dispatcher" class="hidden">
+      <div class="disp-layout">
+        <!-- LEFT SIDEBAR -->
+        <div class="sidebar">
+          <div class="nav-section">Центр 911</div>
+          <button class="nav-item active" data-panel="calls" onclick="switchDispPanel('calls', this)">
+            <span class="nav-icon">📋</span><span class="nav-label">Вызовы</span>
+            <span class="nav-badge" id="calls-badge">5</span>
+          </button>
+          <button class="nav-item" data-panel="units" onclick="switchDispPanel('units', this)">
+            <span class="nav-icon">🚔</span><span class="nav-label">Наряды</span>
+          </button>
+          <button class="nav-item" data-panel="cameras" onclick="switchDispPanel('cameras', this)">
+            <span class="nav-icon">📹</span><span class="nav-label">Камеры</span>
+          </button>
+          <div class="nav-section">Операции</div>
+          <button class="nav-item" data-panel="redcode" onclick="activateRedCode()">
+            <span class="nav-icon">🚨</span><span class="nav-label">Красный Код</span>
+          </button>
+          <button class="nav-item" data-panel="analytics" onclick="switchDispPanel('analytics', this)">
+            <span class="nav-icon">📊</span><span class="nav-label">Аналитика</span>
+          </button>
+          <div style="flex:1"></div>
+          <button class="nav-item" onclick="showToast('Настройки будут доступны после подключения БД', 'gold')">
+            <span class="nav-icon">⚙️</span><span class="nav-label">Настройки</span>
+          </button>
+        </div>
+
+        <!-- CENTER: MAP + HEADER -->
+        <div class="main-content">
+          <div class="content-header">
+            <h2 id="main-panel-title">Оперативная карта · Душанбе</h2>
+            <div class="tools">
+              <button class="btn btn-sm btn-secondary" onclick="recenterMap()">📍 Центр</button>
+              <button class="btn btn-sm btn-secondary" onclick="refreshData()">↻ Обновить</button>
+            </div>
+          </div>
+          <div class="map-wrap">
+            <div id="map"></div>
+            <div class="map-overlay">
+              <div class="map-badge green" id="units-online-badge">🟢 14 нарядов онлайн</div>
+              <div class="map-badge">📍 Душанбе</div>
+              <div class="map-badge red hidden" id="red-code-badge">🔴 КРАСНЫЙ КОД АКТИВЕН</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-panel">
+          <div class="panel-tabs">
+            <button class="ptab active" data-tab="calls" onclick="switchRightTab('calls', this)">Вызовы</button>
+            <button class="ptab" data-tab="units" onclick="switchRightTab('units', this)">Наряды</button>
+            <button class="ptab" data-tab="detail" onclick="switchRightTab('detail', this)">Детали</button>
+          </div>
+          <div class="panel-body" id="right-body">
+            <!-- filled by JS -->
+          </div>
+          <div class="action-bar" id="action-bar">
+            <button class="btn btn-primary" id="btn-dispatch" onclick="dispatchSelected()" disabled>📡 Отправить наряд</button>
+            <button class="btn btn-danger pulse" onclick="activateRedCode()">🚨 КРАСНЫЙ КОД</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== OFFICER ========== -->
+    <div id="view-officer" class="hidden">
+      <div class="officer-layout">
+        <div class="status-card">
+          <div class="status-row">
+            <div>
+              <div class="officer-name">Сардор Рахимов</div>
+              <div class="officer-rank">Старший лейтенант · УВД Шохмансур · Жетон №4821</div>
+            </div>
+            <div class="rating-big">
+              <div class="val">4.8</div>
+              <div class="lbl">рейтинг</div>
+            </div>
+          </div>
+          <div class="xp-bar"><div class="xp-fill" id="xp-fill" style="width:72%"></div></div>
+          <div class="xp-text">XP: <span id="xp-val">1840</span> / 2500 → Капитан</div>
+          <div class="shift-status">
+            <div class="shift-pill active">● На смене</div>
+            <div class="shift-pill">Боди-камера ВКЛ</div>
+          </div>
+        </div>
+
+        <div class="cam-preview">
+          <div class="cam-live">LIVE</div>
+          <div class="cam-placeholder">
+            <div style="font-size:36px;margin-bottom:8px;">📹</div>
+            Боди-камера активна<br>
+            <span style="font-size:11px;opacity:0.7;">GPS: 38.5598° N, 68.7870° E · Стрим в 911</span>
+          </div>
+        </div>
+
+        <div id="incoming-call-box" class="incoming-call hidden">
+          <div style="font-size:11px;color:var(--blue-light);font-weight:700;margin-bottom:6px;">ВХОДЯЩИЙ ВЫЗОВ ОТ ДИСПЕТЧЕРА 911</div>
+          <div style="font-weight:600;margin-bottom:4px;" id="inc-address">ул. Рудаки 45</div>
+          <div style="font-size:12px;color:var(--gray);" id="inc-desc">Бытовой конфликт, 2 человека · ~800 м</div>
+          <div class="call-actions">
+            <button class="btn btn-accept" onclick="acceptCall()">✓ Принять</button>
+            <button class="btn btn-reject" onclick="rejectCall()">✗ Отклонить</button>
+          </div>
+        </div>
+
+        <div class="section-title">Действия</div>
+        <button class="btn btn-primary" style="width:100%;margin-bottom:8px;" onclick="simulateCall()">Смоделировать входящий вызов</button>
+        <button class="btn btn-secondary" style="width:100%;margin-bottom:8px;" onclick="showToast('Запрос на стрим от диспетчера принят', 'success')">Подтвердить стрим камеры</button>
+        <button class="btn btn-secondary" style="width:100%;" onclick="endShift()">Завершить смену</button>
+
+        <div class="section-title">Последние вызовы</div>
+        <div class="history-item">
+          <div class="left"><strong>ул. Бохтар, 12</strong><br><span style="font-size:11px;color:var(--gray)">Бытовой конфликт</span></div>
+          <div class="right">Сегодня 14:20<br><span style="color:#58d68d">Завершён</span></div>
+        </div>
+        <div class="history-item">
+          <div class="left"><strong>мкр. 34</strong><br><span style="font-size:11px;color:var(--gray)">Кража</span></div>
+          <div class="right">Сегодня 11:05<br><span style="color:#58d68d">Завершён</span></div>
+        </div>
+        <div class="history-item">
+          <div class="left"><strong>пр. Рудаки</strong><br><span style="font-size:11px;color:var(--gray)">Патруль</span></div>
+          <div class="right">Вчера 19:40<br><span style="color:var(--gray)">Закрыт</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== CITIZEN ========== -->
+    <div id="view-citizen" class="hidden">
+      <div class="citizen-layout">
+        <h2 style="font-size:18px;margin-bottom:6px;font-weight:700;">Отзыв и жалоба</h2>
+        <p style="font-size:13px;color:var(--gray);margin-bottom:18px;">Пользователь (житель) · введите номер жетона или QR-код сотрудника</p>
+
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="badge-input" placeholder="Номер жетона, например 4821" onkeydown="if(event.key==='Enter')searchOfficer()" />
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-bottom:18px;" onclick="searchOfficer()">Найти сотрудника</button>
+
+        <div id="officer-card" class="officer-result hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:700;font-size:16px;" id="found-name">Сардор Рахимов</div>
+              <div style="font-size:12px;color:var(--gray);" id="found-unit">УВД Шохмансур · Жетон №4821</div>
+            </div>
+            <div style="font-size:24px;font-weight:800;color:var(--gold);">4.8</div>
+          </div>
+          <div class="stars" id="star-rating">
+            <span class="star" data-v="1" onclick="setStars(1)">★</span>
+            <span class="star" data-v="2" onclick="setStars(2)">★</span>
+            <span class="star" data-v="3" onclick="setStars(3)">★</span>
+            <span class="star" data-v="4" onclick="setStars(4)">★</span>
+            <span class="star" data-v="5" onclick="setStars(5)">★</span>
+          </div>
+          <textarea class="review-area" id="review-text" placeholder="Напишите отзыв или жалобу (необязательно)..."></textarea>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-success" style="flex:1;" onclick="submitReview(true)">👍 Лайк + оценка</button>
+            <button class="btn btn-secondary" style="flex:1;" onclick="submitReview(false)">👎 Дизлайк</button>
+          </div>
+          <div class="protect-note">
+            🔒 <strong>Защита Душанбе</strong><br>
+            Отзыв нельзя удалить. Модерация только Главным Управлением в г. Душанбе.
+          </div>
+        </div>
+
+        <div class="section-title">Недавние оценки (демо)</div>
+        <div class="history-item">
+          <div class="left">Жетон №4821 · 5★</div>
+          <div class="right">Сегодня</div>
+        </div>
+        <div class="history-item">
+          <div class="left">Жетон №3105 · 4★</div>
+          <div class="right">Вчера</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== GENERAL ========== -->
+    <div id="view-general" class="hidden">
+      <div class="admin-layout">
+        <div style="margin-bottom:14px;">
+          <h2 style="font-size:18px;font-weight:700;" id="admin-panel-title">Панель управления</h2>
+          <p style="font-size:12px;color:var(--gray);">Владелец / Админ · статистика, сигналы, рейтинги, авто-рапорты</p>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Нарядов онлайн</div>
+            <div class="stat-value" style="color:var(--green-bright);">14</div>
+            <div class="stat-trend">из 22 на смене</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Вызовов сегодня</div>
+            <div class="stat-value">47</div>
+            <div class="stat-trend">+12% к вчера</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Красных кодов</div>
+            <div class="stat-value" style="color:var(--red);">2</div>
+            <div class="stat-trend">за сутки</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Авто-повышений</div>
+            <div class="stat-value" style="color:var(--gold);">3</div>
+            <div class="stat-trend">зелёных сигналов</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Авто-увольнений</div>
+            <div class="stat-value" style="color:var(--red);">1</div>
+            <div class="stat-trend">правило 3 нарушений</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Средний рейтинг</div>
+            <div class="stat-value" style="color:var(--gold);">4.6</div>
+            <div class="stat-trend">по городу</div>
+          </div>
+        </div>
+
+        <div class="admin-panels">
+          <div class="admin-card">
+            <h3>📡 Сигналы Генералу</h3>
+            <div id="signals-list">
+              <div class="signal-item">
+                <div class="signal-dot green"></div>
+                <div>
+                  <strong>Зелёный сигнал</strong> — Старший лейтенант Рахимов С. автоматически повышен до Капитана (рейтинг 4.9)
+                  <div style="font-size:11px;color:var(--gray);margin-top:3px;">Сегодня, 14:22</div>
+                </div>
+              </div>
+              <div class="signal-item">
+                <div class="signal-dot red"></div>
+                <div>
+                  <strong>Красный сигнал</strong> — Инспектор БДА Каримов А. уволен (3 нарушения: халатность + грубость)
+                  <div style="font-size:11px;color:var(--gray);margin-top:3px;">Сегодня, 11:05</div>
+                </div>
+              </div>
+              <div class="signal-item">
+                <div class="signal-dot gold"></div>
+                <div>
+                  <strong>Авто-рапорт</strong> — Отказ от вызова: сержант Исмоилов (GPS + боди-камера)
+                  <div style="font-size:11px;color:var(--gray);margin-top:3px;">Вчера, 09:17</div>
+                </div>
+              </div>
+              <div class="signal-item">
+                <div class="signal-dot green"></div>
+                <div>
+                  <strong>Зелёный сигнал</strong> — Участковый Нурматов Д. получил премию за 50+ положительных отзывов
+                  <div style="font-size:11px;color:var(--gray);margin-top:3px;">Вчера, 18:40</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3>🏆 Топ сотрудников по рейтингу</h3>
+            <div class="officer-row">
+              <div class="or-avatar">👮</div>
+              <div class="or-info">
+                <div class="or-name">Рахимов С. А.</div>
+                <div class="or-meta">Ст. лейтенант · УВД Шохмансур</div>
+              </div>
+              <div class="or-rating">4.9</div>
+            </div>
+            <div class="officer-row">
+              <div class="or-avatar">👮</div>
+              <div class="or-info">
+                <div class="or-name">Нурматов Д.</div>
+                <div class="or-meta">Участковый · р-н Фирдавси</div>
+              </div>
+              <div class="or-rating">4.8</div>
+            </div>
+            <div class="officer-row">
+              <div class="or-avatar">🚔</div>
+              <div class="or-info">
+                <div class="or-name">Саидов М.</div>
+                <div class="or-meta">Инспектор БДА · пост №7</div>
+              </div>
+              <div class="or-rating">4.7</div>
+            </div>
+            <div class="officer-row">
+              <div class="or-avatar">👮</div>
+              <div class="or-info">
+                <div class="or-name">Каримова Н.</div>
+                <div class="or-meta">Лейтенант · УГРО</div>
+              </div>
+              <div class="or-rating">4.6</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-card" style="margin-top:16px;">
+          <h3>📋 Последние авто-рапорты и нарушения</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Сотрудник</th>
+                <th>Тип</th>
+                <th>Статус</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>11:05</td>
+                <td>Каримов А. (БДА)</td>
+                <td>3 нарушения → увольнение</td>
+                <td style="color:#ff6b6b">Исполнено</td>
+              </tr>
+              <tr>
+                <td>09:17</td>
+                <td>Исмоилов (сержант)</td>
+                <td>Отказ от вызова</td>
+                <td style="color:var(--gold)">−50 XP</td>
+              </tr>
+              <tr>
+                <td>Вчера</td>
+                <td>Алиев Р.</td>
+                <td>Грубое общение</td>
+                <td style="color:var(--gray)">1/3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RED CODE MODAL -->
+  <div class="modal-overlay" id="red-modal">
+    <div class="modal">
+      <h3 style="color:var(--red);">🚨 КРАСНЫЙ КОД — ТОТАЛЬНАЯ ТРЕВОГА</h3>
+      <p>Вы активируете <strong>массовое подкрепление</strong>.</p>
+      <p>Сигнал SOS будет отправлен <strong>всем ближайшим экипажам</strong> МВД, УВД, КГБ, СБ, УГРО и БДА в радиусе происшествия.</p>
+      <p style="font-size:12px;color:var(--gold);">Принцип 911: «Кто ближе — тот едет».</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeRedModal()">Отмена</button>
+        <button class="btn btn-danger" onclick="confirmRedCode()">АКТИВИРОВАТЬ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ============================================================
+       POLICE OS T3 — Working Prototype (LocalStorage)
+       Рабочие функции: отзывы, XP, 3 нарушения, сигналы, уведомления
+       Позже заменить store.* на API / БД
+       ============================================================ */
+
+    const STORE_KEY = 'police_os_t3_v13';
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+
+    function saveStore() {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        calls: MOCK_CALLS,
+        reviews: REVIEWS,
+        signals: SIGNALS,
+        notifications: NOTIFICATIONS,
+        officer: OFFICER
+      }));
+    }
+
+    // ---------- DATA ----------
+    let MOCK_CALLS = [
+      { id: 1, type: 'critical', typeLabel: 'Критический', address: 'пр. Рудаки, 87', desc: 'Вооружённое нападение, стрельба', time: '2 мин назад', units: '—', status: 'new', priority: true },
+      { id: 2, type: 'simple', typeLabel: 'Простой', address: 'ул. Бохтар, 12', desc: 'Бытовой конфликт, шум', time: '5 мин назад', units: 'Участковый', status: 'new', priority: false },
+      { id: 3, type: 'simple', typeLabel: 'Простой', address: 'мкр. 34, д. 5', desc: 'Кража велосипеда', time: '12 мин назад', units: 'Патруль-2', status: 'assigned', priority: false },
+      { id: 4, type: 'critical', typeLabel: 'Критический', address: 'пл. Дусти', desc: 'Подозрительный предмет', time: '18 мин назад', units: 'СБ + БДА', status: 'assigned', priority: true },
+      { id: 5, type: 'simple', typeLabel: 'Простой', address: 'ул. Шевченко, 3', desc: 'Нарушение общественного порядка', time: '24 мин назад', units: 'Патруль-1', status: 'new', priority: false },
+    ];
+
+    const MOCK_UNITS = [
+      { id: 'u1', name: 'Патруль-1', rank: 'Сержант Алиев', status: 'online', dist: '0.8 км', lat: 38.565, lng: 68.780 },
+      { id: 'u2', name: 'Участковый', rank: 'Ст. лейт. Рахимов', status: 'online', dist: '1.2 км', lat: 38.552, lng: 68.795 },
+      { id: 'u3', name: 'БДА-3', rank: 'Инспектор Саидов', status: 'busy', dist: '2.1 км', lat: 38.570, lng: 68.770 },
+      { id: 'u4', name: 'УГРО', rank: 'Капитан Нурматов', status: 'online', dist: '3.4 км', lat: 38.545, lng: 68.800 },
+      { id: 'u5', name: 'СБ', rank: 'Майор Каримов', status: 'online', dist: '1.9 км', lat: 38.560, lng: 68.810 },
+      { id: 'u6', name: 'Патруль-2', rank: 'Мл. сержант Исмоилов', status: 'busy', dist: '4.0 км', lat: 38.575, lng: 68.790 },
+      { id: 'u7', name: 'БДА-7', rank: 'Инспектор Каримова', status: 'offline', dist: '—', lat: 38.550, lng: 68.760 },
+    ];
+
+    let OFFICER = {
+      name: 'Сардор Рахимов',
+      rank: 'Старший лейтенант',
+      badge: '4821',
+      unit: 'УВД Шохмансур',
+      xp: 1840,
+      xpMax: 2500,
+      nextRank: 'Капитан',
+      rating: 4.8,
+      violations: 0,
+      fired: false
+    };
+
+    let REVIEWS = [];
+    let SIGNALS = [
+      { type: 'green', text: 'Зелёный сигнал — Рахимов С. близок к авто-повышению (XP 1840/2500)', time: 'Система' },
+    ];
+    let NOTIFICATIONS = [];
+
+    // Load persisted
+    (function initStore() {
+      const s = loadStore();
+      if (s) {
+        if (s.calls) MOCK_CALLS = s.calls;
+        if (s.reviews) REVIEWS = s.reviews;
+        if (s.signals) SIGNALS = s.signals;
+        if (s.notifications) NOTIFICATIONS = s.notifications;
+        if (s.officer) OFFICER = Object.assign(OFFICER, s.officer);
+      }
+    })();
+
+    // ---------- STATE ----------
+    let currentRole = null;
+    let selectedCallId = null;
+    let selectedUnitId = null;
+    let map = null;
+    let mapMarkers = [];
+    let currentStars = 0;
+    let redCodeActive = false;
+    let rightTab = 'calls';
+    let officerXP = OFFICER.xp;
+
+    function nowTime() {
+      const d = new Date();
+      return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addSignal(type, text) {
+      SIGNALS.unshift({ type, text, time: 'Сегодня, ' + nowTime() });
+      if (SIGNALS.length > 30) SIGNALS.pop();
+      addNotification((type === 'red' ? '🔴 ' : type === 'green' ? '🟢 ' : '🟡 ') + text);
+      saveStore();
+      refreshAdminSignals();
+    }
+
+    function addNotification(text) {
+      NOTIFICATIONS.unshift({ text, time: nowTime() });
+      if (NOTIFICATIONS.length > 50) NOTIFICATIONS.pop();
+      saveStore();
+      updateNotifBadge();
+    }
+
+    function updateNotifBadge() {
+      const btn = document.querySelector('.btn-icon[title="Уведомления"]');
+      if (btn && NOTIFICATIONS.length) {
+        btn.textContent = '🔔' + (NOTIFICATIONS.length > 9 ? '' : NOTIFICATIONS.length);
+      }
+    }
+
+    function refreshAdminSignals() {
+      const list = document.getElementById('signals-list');
+      if (!list) return;
+      list.innerHTML = SIGNALS.slice(0, 12).map(s => `
+        <div class="signal-item">
+          <div class="signal-dot ${s.type}"></div>
+          <div>
+            <strong>${s.type === 'red' ? 'Красный сигнал' : s.type === 'green' ? 'Зелёный сигнал' : 'Сигнал'}</strong> — ${s.text}
+            <div style="font-size:11px;color:var(--gray);margin-top:3px;">${s.time}</div>
+          </div>
+        </div>
+      `).join('') || '<div class="empty-state">Нет сигналов</div>';
+    }
+
+    function refreshCitizenHistory() {
+      const box = document.querySelector('#view-citizen .section-title');
+      if (!box) return;
+      let hist = box.nextElementSibling;
+      // rebuild simple history under section
+      const parent = box.parentElement;
+      const olds = parent.querySelectorAll('.history-item.review-hist');
+      olds.forEach(o => o.remove());
+      REVIEWS.slice(0, 5).forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'history-item review-hist';
+        div.innerHTML = `<div class="left">Жетон №${r.badge} · ${r.stars}★ ${r.like ? '👍' : '👎'}</div><div class="right">${r.time}</div>`;
+        parent.appendChild(div);
+      });
+    }
+
+    function updateOfficerUI() {
+      const xpEl = document.getElementById('xp-val');
+      const fill = document.getElementById('xp-fill');
+      if (xpEl) xpEl.textContent = OFFICER.xp;
+      if (fill) fill.style.width = Math.min(100, Math.round(OFFICER.xp / OFFICER.xpMax * 100)) + '%';
+      const nameEl = document.querySelector('.officer-name');
+      const rankEl = document.querySelector('.officer-rank');
+      if (nameEl) nameEl.textContent = OFFICER.name + (OFFICER.fired ? ' (УВОЛЕН)' : '');
+      if (rankEl) rankEl.textContent = `${OFFICER.rank} · ${OFFICER.unit} · Жетон №${OFFICER.badge}`;
+      const ratingEl = document.querySelector('.rating-big .val');
+      if (ratingEl) ratingEl.textContent = OFFICER.rating.toFixed(1);
+      const xpText = document.querySelector('.xp-text');
+      if (xpText) xpText.innerHTML = `XP: <span id="xp-val">${OFFICER.xp}</span> / ${OFFICER.xpMax} → ${OFFICER.nextRank} · Нарушений: ${OFFICER.violations}/3`;
+    }
+
+    function checkAutoRank() {
+      if (OFFICER.fired) return;
+      if (OFFICER.xp >= OFFICER.xpMax) {
+        const old = OFFICER.rank;
+        OFFICER.rank = OFFICER.nextRank;
+        OFFICER.xp = OFFICER.xp - OFFICER.xpMax + 200;
+        OFFICER.xpMax = 3500;
+        OFFICER.nextRank = 'Майор';
+        addSignal('green', `${OFFICER.name} автоматически повышен: ${old} → ${OFFICER.rank} (народные оценки + XP)`);
+        showToast('🟢 Авто-повышение! Новый звание: ' + OFFICER.rank, 'success');
+        updateOfficerUI();
+        saveStore();
+      }
+    }
+
+    function addViolation(reason) {
+      if (OFFICER.fired) {
+        showToast('Сотрудник уже уволен системой', 'danger');
+        return;
+      }
+      OFFICER.violations += 1;
+      OFFICER.xp = Math.max(0, OFFICER.xp - 50);
+      officerXP = OFFICER.xp;
+      addSignal('red', `Нарушение (${OFFICER.violations}/3): ${OFFICER.name} — ${reason}. −50 XP`);
+      if (OFFICER.violations >= 3) {
+        OFFICER.fired = true;
+        OFFICER.xp = 0;
+        addSignal('red', `АВТО-УВОЛЬНЕНИЕ: ${OFFICER.name} (жетон ${OFFICER.badge}). 3 нарушения. Доступ заблокирован.`);
+        showToast('🔴 Правило 3 нарушений: сотрудник уволен автоматически', 'danger');
+      }
+      updateOfficerUI();
+      saveStore();
+    }
+
+    // ---------- LOGIN / LOGOUT ----------
+    function login(role) {
+      currentRole = role;
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+
+      // Скрыть все панели
+      ['dispatcher','officer','citizen','general'].forEach(v => {
+        const el = document.getElementById('view-' + v);
+        if (el) el.classList.add('hidden');
+      });
+
+      const labels = {
+        owner: 'Владелец · Полный доступ',
+        admin: 'Админ · Управление системой',
+        dispatcher: 'Диспетчер 911',
+        officer: 'Cop Police · Сотрудник',
+        citizen: 'Пользователь · Житель'
+      };
+      document.getElementById('role-label').textContent = labels[role] || role;
+
+      // Владелец и Админ → панель управления (general)
+      if (role === 'owner' || role === 'admin') {
+        document.getElementById('view-general').classList.remove('hidden');
+        // Небольшой заголовок-различие
+        const title = document.querySelector('#view-general .admin-layout');
+        if (title && role === 'owner') {
+          showToast('Режим Владельца · полный контроль', 'gold');
+        } else if (role === 'admin') {
+          showToast('Режим Админа · модерация и управление', 'gold');
+        }
+      } else {
+        const view = document.getElementById('view-' + role);
+        if (view) view.classList.remove('hidden');
+      }
+
+      if (role === 'dispatcher') {
+        setTimeout(() => {
+          initMap();
+          renderRightPanel();
+        }, 80);
+      }
+      if (role === 'officer') {
+        setTimeout(updateOfficerUI, 50);
+      }
+      if (role === 'owner' || role === 'admin') {
+        setTimeout(refreshAdminSignals, 50);
+      }
+      if (role === 'citizen') {
+        setTimeout(refreshCitizenHistory, 50);
+      }
+      updateNotifBadge();
+    }
+
+    function logout() {
+      currentRole = null;
+      selectedCallId = null;
+      selectedUnitId = null;
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+      if (map) { map.remove(); map = null; mapMarkers = []; }
+    }
+
+    // ---------- MAP ----------
+    function initMap() {
+      if (map) return;
+      map = L.map('map', { zoomControl: false }).setView([38.5598, 68.7870], 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '© OSM · Carto',
+        maxZoom: 18
+      }).addTo(map);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      // Units
+      MOCK_UNITS.forEach(u => {
+        if (u.status === 'offline') return;
+        const color = u.status === 'busy' ? '#C9A227' : '#27AE60';
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px ${color};"></div>`,
+          iconSize: [14,14], iconAnchor: [7,7]
+        });
+        const m = L.marker([u.lat, u.lng], { icon }).addTo(map).bindPopup(`<b>${u.name}</b><br>${u.rank}<br>${u.status === 'busy' ? 'Занят' : 'Свободен'}`);
+        mapMarkers.push(m);
+      });
+
+      // Calls
+      MOCK_CALLS.forEach(c => {
+        const color = c.type === 'critical' ? '#C0392B' : '#2471A3';
+        const lat = 38.5598 + (Math.random() - 0.5) * 0.035;
+        const lng = 68.7870 + (Math.random() - 0.5) * 0.045;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 10px ${color};"></div>`,
+          iconSize: [16,16], iconAnchor: [8,8]
+        });
+        L.marker([lat, lng], { icon }).addTo(map).bindPopup(`<b>${c.address}</b><br>${c.desc}`);
+      });
+    }
+
+    function recenterMap() {
+      if (map) map.setView([38.5598, 68.7870], 13);
+    }
+
+    function refreshData() {
+      showToast('Данные обновлены (mock)', 'success');
+      renderRightPanel();
+    }
+
+    // ---------- RIGHT PANEL ----------
+    function switchRightTab(tab, el) {
+      rightTab = tab;
+      document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
+      if (el) el.classList.add('active');
+      renderRightPanel();
+    }
+
+    function switchDispPanel(panel, el) {
+      document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
+      if (el) el.classList.add('active');
+      if (panel === 'calls' || panel === 'units') {
+        switchRightTab(panel, document.querySelector(`.ptab[data-tab="${panel}"]`));
+      } else if (panel === 'cameras') {
+        switchRightTab('detail', document.querySelector('.ptab[data-tab="detail"]'));
+        selectedUnitId = 'u2';
+        renderRightPanel();
+        showToast('Выбран ближайший наряд со стримом', 'gold');
+      } else if (panel === 'analytics') {
+        showToast('Аналитика будет подключена к БД', 'gold');
+      }
+    }
+
+    function renderRightPanel() {
+      const body = document.getElementById('right-body');
+      if (rightTab === 'calls') {
+        body.innerHTML = MOCK_CALLS.map(c => `
+          <div class="call-card ${c.type === 'critical' ? 'critical' : ''} ${c.status === 'assigned' ? 'assigned' : ''} ${selectedCallId === c.id ? 'active' : ''}"
+               onclick="selectCall(${c.id})">
+            <div class="call-top">
+              <span class="call-type ${c.type}">${c.typeLabel}</span>
+              <span class="call-time">${c.time}</span>
+            </div>
+            <div class="call-address">${c.address}</div>
+            <div class="call-desc">${c.desc}</div>
+            <div class="call-meta">
+              <span class="meta-tag">${c.status === 'assigned' ? '✓ ' + c.units : '📡 ' + (c.units || 'Не назначен')}</span>
+              ${c.priority ? '<span class="meta-tag" style="color:#ff6b6b;">⚡ Приоритет</span>' : ''}
+            </div>
+          </div>
+        `).join('');
+        document.getElementById('btn-dispatch').disabled = !selectedCallId;
+      } else if (rightTab === 'units') {
+        body.innerHTML = MOCK_UNITS.map(u => `
+          <div class="unit-card ${selectedUnitId === u.id ? 'selected' : ''}" onclick="selectUnit('${u.id}')">
+            <div class="unit-avatar">
+              ${u.name.includes('БДА') ? '🚔' : '👮'}
+              <div class="unit-status ${u.status}"></div>
+            </div>
+            <div class="unit-info">
+              <div class="unit-name">${u.name}</div>
+              <div class="unit-rank">${u.rank}</div>
+              <div class="unit-dist">${u.status === 'offline' ? 'Не в сети' : u.dist + ' · ' + (u.status === 'busy' ? 'Занят' : 'Свободен')}</div>
+            </div>
+          </div>
+        `).join('');
+      } else if (rightTab === 'detail') {
+        const unit = MOCK_UNITS.find(u => u.id === selectedUnitId) || MOCK_UNITS[1];
+        const call = MOCK_CALLS.find(c => c.id === selectedCallId);
+        body.innerHTML = `
+          <div class="detail-panel">
+            <h4>Боди-камера · ${unit.name}</h4>
+            <div class="cam-preview">
+              <div class="cam-live">LIVE</div>
+              <div class="cam-placeholder">
+                <div style="font-size:28px;margin-bottom:6px;">📹</div>
+                ${unit.rank}<br>
+                <span style="font-size:11px;opacity:0.7;">GPS активен · Стрим защищён</span>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--gray);">
+              Статус: <span style="color:${unit.status==='online'?'#58d68d':unit.status==='busy'?'var(--gold)':'var(--gray)'}">${unit.status === 'online' ? 'Свободен' : unit.status === 'busy' ? 'На вызове' : 'Офлайн'}</span>
+              · ${unit.dist}
+            </div>
+          </div>
+          ${call ? `
+          <div class="detail-panel">
+            <h4>Выбранный вызов</h4>
+            <div style="font-weight:600;margin-bottom:4px;">${call.address}</div>
+            <div style="font-size:12px;color:var(--gray);">${call.desc}</div>
+            <div style="margin-top:10px;display:flex;gap:6px;">
+              <button class="btn btn-sm btn-primary" onclick="dispatchSelected()">Назначить этот наряд</button>
+            </div>
+          </div>` : '<div class="empty-state">Выберите вызов или наряд</div>'}
+        `;
+      }
+    }
+
+    function selectCall(id) {
+      selectedCallId = id;
+      document.getElementById('btn-dispatch').disabled = false;
+      renderRightPanel();
+    }
+
+    function selectUnit(id) {
+      selectedUnitId = id;
+      rightTab = 'detail';
+      document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
+      document.querySelector('.ptab[data-tab="detail"]').classList.add('active');
+      renderRightPanel();
+    }
+
+    function dispatchSelected() {
+      if (!selectedCallId) {
+        showToast('Сначала выберите вызов', 'danger');
+        return;
+      }
+      const call = MOCK_CALLS.find(c => c.id === selectedCallId);
+      call.status = 'assigned';
+      call.units = selectedUnitId ? (MOCK_UNITS.find(u => u.id === selectedUnitId)?.name || 'Наряд') : 'Ближайший наряд';
+      addNotification('Наряд назначен: ' + call.address + ' → ' + call.units);
+      saveStore();
+      showToast(`Наряд отправлен на: ${call.address}`, 'success');
+      renderRightPanel();
+    }
+
+    // ---------- RED CODE ----------
+    function activateRedCode() {
+      document.getElementById('red-modal').classList.add('show');
+    }
+    function closeRedModal() {
+      document.getElementById('red-modal').classList.remove('show');
+    }
+    function confirmRedCode() {
+      redCodeActive = true;
+      closeRedModal();
+      document.getElementById('red-code-badge').classList.remove('hidden');
+      addSignal('red', 'КРАСНЫЙ КОД активирован диспетчером. Тотальная тревога по Душанбе.');
+      showToast('🔴 КРАСНЫЙ КОД АКТИВИРОВАН. Все ближайшие экипажи оповещены!', 'danger');
+      setTimeout(() => showToast('6 экипажей подтвердили выезд', 'success'), 1800);
+      setTimeout(() => showToast('КГБ и СБ подключились к операции', 'success'), 3600);
+    }
+
+    function showNotifications() {
+      if (!NOTIFICATIONS.length) {
+        showToast('Нет новых уведомлений', 'gold');
+        return;
+      }
+      const msg = NOTIFICATIONS.slice(0, 5).map(n => `• ${n.time} — ${n.text}`).join('\n');
+      showToast(NOTIFICATIONS.length + ' уведомлений:\n' + msg, 'gold');
+    }
+
+    // ---------- OFFICER ----------
+    function simulateCall() {
+      document.getElementById('incoming-call-box').classList.remove('hidden');
+      document.getElementById('inc-address').textContent = 'ул. Рудаки, 45';
+      document.getElementById('inc-desc').textContent = 'Бытовой конфликт, 2 человека · ~800 м от вас';
+    }
+    function acceptCall() {
+      if (OFFICER.fired) {
+        showToast('Доступ заблокирован — сотрудник уволен', 'danger');
+        return;
+      }
+      document.getElementById('incoming-call-box').classList.add('hidden');
+      OFFICER.xp = Math.min(OFFICER.xpMax + 500, OFFICER.xp + 30);
+      officerXP = OFFICER.xp;
+      updateOfficerUI();
+      checkAutoRank();
+      saveStore();
+      showToast('Вызов принят. +30 XP. Маршрут построен. Боди-камера стримит.', 'success');
+    }
+    function rejectCall() {
+      document.getElementById('incoming-call-box').classList.add('hidden');
+      addViolation('Отказ от вызова 911 (авто-рапорт: GPS + боди-камера)');
+      showToast('⚠️ Авто-рапорт → Владельцу/Админу. Нарушение ' + OFFICER.violations + '/3', 'danger');
+    }
+    function endShift() {
+      addNotification('Смена завершена: ' + OFFICER.name);
+      saveStore();
+      showToast('Смена завершена. Отчёт сохранён в системе.', 'success');
+    }
+
+    // ---------- CITIZEN ----------
+    function searchOfficer() {
+      const val = document.getElementById('badge-input').value.trim();
+      if (!val) {
+        showToast('Введите номер жетона', 'danger');
+        return;
+      }
+      document.getElementById('officer-card').classList.remove('hidden');
+      document.getElementById('found-name').textContent = 'Сардор Рахимов';
+      document.getElementById('found-unit').textContent = `УВД Шохмансур · Жетон №${val}`;
+      currentStars = 0;
+      updateStars();
+    }
+    function setStars(n) {
+      currentStars = n;
+      updateStars();
+    }
+    function updateStars() {
+      document.querySelectorAll('#star-rating .star').forEach(s => {
+        s.classList.toggle('active', parseInt(s.dataset.v) <= currentStars);
+      });
+    }
+    function submitReview(isLike) {
+      if (currentStars === 0 && isLike) {
+        showToast('Поставьте оценку от 1 до 5 звёзд', 'danger');
+        return;
+      }
+      const text = document.getElementById('review-text').value.trim();
+      const badge = document.getElementById('badge-input').value.trim() || OFFICER.badge;
+      const review = {
+        id: Date.now(),
+        badge,
+        stars: currentStars || (isLike ? 5 : 1),
+        like: isLike,
+        text: text || (isLike ? 'Без комментария' : 'Жалоба'),
+        time: nowTime(),
+        protected: true
+      };
+      REVIEWS.unshift(review);
+
+      // Влияние на рейтинг и XP сотрудника (демо — жетон 4821 / наш OFFICER)
+      if (badge === OFFICER.badge || badge === '4821') {
+        if (isLike && currentStars >= 4) {
+          OFFICER.xp += 25;
+          OFFICER.rating = Math.min(5, +(OFFICER.rating + 0.02).toFixed(2));
+          addSignal('green', `Народный отзыв ${currentStars}★ по жетону ${badge}. +25 XP`);
+          checkAutoRank();
+        } else if (!isLike || currentStars <= 2) {
+          OFFICER.rating = Math.max(1, +(OFFICER.rating - 0.05).toFixed(2));
+          addViolation('Жалоба / низкая оценка от гражданина');
+        }
+        updateOfficerUI();
+      }
+
+      saveStore();
+      refreshCitizenHistory();
+      refreshAdminSignals();
+
+      showToast(
+        isLike
+          ? `Оценка ${review.stars}★ сохранена. «Защита Душанбе» — удалить нельзя.`
+          : 'Жалоба сохранена и ушла Владельцу/Админу.',
+        isLike ? 'success' : 'danger'
+      );
+      document.getElementById('officer-card').classList.add('hidden');
+      document.getElementById('badge-input').value = '';
+      document.getElementById('review-text').value = '';
+      currentStars = 0;
+    }
+
+    // ---------- TOAST ----------
+    function showToast(msg, type = '') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show ' + type;
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 3800);
+    }
+
+    // ---------- INIT ----------
+    // Готово к подключению WebSocket / REST API
+    console.log('POLICE OS T3 Prototype ready. Mock data loaded. Ready for backend integration.');
+  </script>
+</body>
+</html>
