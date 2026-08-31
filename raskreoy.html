@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Раскрой Материала Pro — DSP / MDF / Фанера</title>
+<style>
+:root{
+  --bg:#0f1923;--panel:#162230;--card:#1c2e40;--border:#2a3f55;
+  --accent:#00b4d8;--accent2:#0096b7;--green:#2ecc71;--red:#e74c3c;
+  --yellow:#f1c40f;--text:#e8f0f8;--muted:#7a95ae;--white:#fff;
+  --radius:8px;--shadow:0 4px 20px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+/* ───────── HEADER ───────── */
+header{background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;padding:10px 18px}
+header h1{font-size:1.1rem;font-weight:700;color:var(--accent);letter-spacing:.5px}
+header span{font-size:.75rem;color:var(--muted);margin-left:4px}
+.header-actions{margin-left:auto;display:flex;gap:8px}
+/* ───────── LAYOUT ───────── */
+.app{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 50px)}
+.sidebar{background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden}
+.main{display:flex;flex-direction:column;overflow:hidden}
+/* ───────── TABS ───────── */
+.tabs{display:flex;background:var(--bg);border-bottom:1px solid var(--border)}
+.tab{flex:1;padding:9px 4px;font-size:.78rem;font-weight:600;text-align:center;
+  cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:.2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none;flex:1;overflow-y:auto;padding:12px}
+.tab-content.active{display:block}
+/* ───────── FORMS ───────── */
+.section-title{font-size:.72rem;font-weight:700;color:var(--accent);
+  text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+.form-row-full{margin-bottom:8px}
+label{font-size:.7rem;color:var(--muted);display:block;margin-bottom:3px}
+input,select{width:100%;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);font-size:.82rem;padding:6px 9px;outline:none;transition:.2s}
+input:focus,select:focus{border-color:var(--accent)}
+input[type=color]{padding:2px 4px;height:32px;cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border:none;
+  border-radius:var(--radius);font-size:.8rem;font-weight:600;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:var(--accent2)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{opacity:.85}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-green{background:var(--green);color:#000}
+.btn-green:hover{opacity:.85}
+.btn-sm{padding:4px 8px;font-size:.72rem}
+/* ───────── ITEM LISTS ───────── */
+.item-list{display:flex;flex-direction:column;gap:6px}
+.item-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:.78rem}
+.item-card .color-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.item-card .info{flex:1;min-width:0}
+.item-card .info strong{display:block;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-card .info span{color:var(--muted);font-size:.7rem}
+.item-card .actions{display:flex;gap:4px;flex-shrink:0}
+.badge{display:inline-block;padding:1px 6px;border-radius:20px;font-size:.65rem;font-weight:700}
+.badge-blue{background:rgba(0,180,216,.2);color:var(--accent)}
+.badge-green{background:rgba(46,204,113,.2);color:var(--green)}
+.badge-red{background:rgba(231,76,60,.2);color:var(--red)}
+/* ───────── STATS BAR ───────── */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 14px;
+  background:var(--panel);border-bottom:1px solid var(--border)}
+.stat{text-align:center}
+.stat .val{font-size:1.1rem;font-weight:700;color:var(--accent)}
+.stat .lbl{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+/* ───────── CANVAS AREA ───────── */
+.canvas-toolbar{display:flex;align-items:center;gap:8px;padding:8px 14px;
+  background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.canvas-toolbar .lbl{font-size:.72rem;color:var(--muted)}
+.sheet-nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.sheet-nav button{background:var(--card);border:1px solid var(--border);color:var(--text);
+  border-radius:4px;padding:4px 10px;cursor:pointer;font-size:.8rem}
+.sheet-nav button:hover{border-color:var(--accent)}
+.canvas-container{flex:1;overflow:auto;display:flex;align-items:flex-start;
+  justify-content:flex-start;padding:20px;background:var(--bg);position:relative}
+canvas{border:2px solid var(--border);border-radius:4px;cursor:crosshair;
+  image-rendering:pixelated;display:block}
+/* ───────── CUT LIST TABLE ───────── */
+.cut-table{width:100%;border-collapse:collapse;font-size:.75rem}
+.cut-table th{background:var(--card);color:var(--muted);padding:6px 8px;
+  text-align:left;border-bottom:1px solid var(--border);font-size:.67rem;text-transform:uppercase}
+.cut-table td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.cut-table tr:hover td{background:rgba(255,255,255,.03)}
+/* ───────── MODAL ───────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;
+  align-items:center;justify-content:center;z-index:1000;display:none}
+.modal-overlay.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+  padding:24px;width:400px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.modal h2{font-size:.95rem;font-weight:700;margin-bottom:16px;color:var(--accent)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+/* ───────── PROGRESS BAR ───────── */
+.progress-wrap{background:var(--bg);border-radius:20px;height:8px;overflow:hidden;margin-top:4px}
+.progress-bar{height:100%;border-radius:20px;transition:width .4s}
+/* ───────── EDGE BADGE ───────── */
+.edge-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.edge-indicator{width:22px;height:6px;border-radius:3px;font-size:.55rem;
+  display:flex;align-items:center;justify-content:center;color:#000;font-weight:800}
+/* ───────── RESPONSIVE ───────── */
+@media(max-width:768px){
+  .app{grid-template-columns:1fr}
+  .main{display:none}
+  .sidebar{height:calc(100vh - 50px)}
+}
+/* ───────── TOOLTIP ───────── */
+.tooltip{position:relative}
+.tooltip:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 4px);
+  left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:.65rem;
+  padding:3px 7px;border-radius:4px;white-space:nowrap;z-index:99;pointer-events:none}
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ════════════════ HEADER ════════════════ -->
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+    style="color:var(--accent)">
+    <rect x="3" y="3" width="18" height="18" rx="2"/>
+    <line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+    <line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>
+  </svg>
+  <h1>РАСКРОЙ PRO</h1>
+  <span>DSP · MDF · Фанера · Стекло · Акрил</span>
+  <div class="header-actions">
+    <button class="btn btn-ghost btn-sm" onclick="newProject()">🗂 Новый</button>
+    <button class="btn btn-ghost btn-sm" onclick="saveProject()">💾 Сохранить</button>
+    <button class="btn btn-ghost btn-sm" onclick="loadProject()">📂 Открыть</button>
+    <button class="btn btn-green btn-sm" onclick="printCutList()">🖨 Печать</button>
+  </div>
+</header>
+
+<!-- ════════════════ APP GRID ════════════════ -->
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="tabs">
+      <div class="tab active" onclick="sideTab(0,this)">Листы</div>
+      <div class="tab" onclick="sideTab(1,this)">Детали</div>
+      <div class="tab" onclick="sideTab(2,this)">Список</div>
+      <div class="tab" onclick="sideTab(3,this)">Проект</div>
+    </div>
+
+    <!-- TAB 0: SHEETS -->
+    <div class="tab-content active" id="st0">
+      <div class="section-title">➕ Добавить лист</div>
+      <div class="form-row">
+        <div><label>Материал</label>
+          <select id="s_mat">
+            <option>ДСП 16мм</option><option>ДСП 18мм</option><option>ДСП 22мм</option>
+            <option>МДФ 16мм</option><option>МДФ 18мм</option><option>МДФ 8мм</option>
+            <option>Фанера 4мм</option><option>Фанера 8мм</option><option>Фанера 12мм</option>
+            <option>Фанера 18мм</option><option>ОСП 9мм</option><option>ОСП 12мм</option>
+            <option>Стекло 4мм</option><option>Акрил 4мм</option><option>Другое</option>
+          </select></div>
+        <div><label>Цвет/Декор</label><input id="s_decor" value="Белый"/></div>
+      </div>
+      <div class="form-row">
+        <div><label>Ширина (мм)</label><input id="s_w" type="number" value="2750" min="1"/></div>
+        <div><label>Длина (мм)</label><input id="s_h" type="number" value="1830" min="1"/></div>
+      </div>
+      <div class="form-row">
+        <div><label>Кол-во</label><input id="s_qty" type="number" value="1" min="1"/></div>
+        <div><label>Цена/лист (₽)</label><input id="s_price" type="number" value="0" min="0"/></div>
+      </div>
+      <div class="form-row">
+        <div><label>Цвет отображения</label><input id="s_color" type="color" value="#1c4a6e"/></div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" style="width:100%" onclick="addSheet()">+ Добавить лист</button>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="section-title">📋 Листы материала</div>
+        <div class="item-list" id="sheetList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 1: PARTS -->
+    <div class="tab-content" id="st1">
+      <div class="section-title">➕ Добавить деталь</div>
+      <div class="form-row">
+        <div><label>Название</label><input id="p_name" value="Боковина"/></div>
+        <div><label>Материал (лист)</label>
+          <select id="p_sheet" id="p_sheet"></select></div>
+      </div>
+      <div class="form-row">
+        <div><label>Ширина (мм)</label><input id="p_w" type="number" value="600" min="1"/></div>
+        <div><label>Длина (мм)</label><input id="p_h" type="number" value="720" min="1"/></div>
+      </div>
+      <div class="form-row">
+        <div><label>Количество</label><input id="p_qty" type="number" value="2" min="1"/></div>
+        <div><label>Поворот</label>
+          <select id="p_rot">
+            <option value="0">Любой</option>
+            <option value="1">Только 0°</option>
+            <option value="2">Только 90°</option>
+          </select></div>
+      </div>
+      <!-- Edge banding -->
+      <div class="form-row-full">
+        <label>Кромкование (T/B/L/R)</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:5px">
+          <label style="display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text)">
+            <input type="checkbox" id="e_t"> Верх</label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text)">
+            <input type="checkbox" id="e_b"> Низ</label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text)">
+            <input type="checkbox" id="e_l"> Лево</label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--text)">
+            <input type="checkbox" id="e_r"> Право</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <div><label>Цвет</label><input id="p_color" type="color" value="#2e7d32"/></div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" style="width:100%" onclick="addPart()">+ Добавить</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="btn btn-ghost btn-sm" onclick="importPartsCSV()">📥 CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportPartsCSV()">📤 CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearParts()">🗑 Очистить</button>
+      </div>
+      <div class="section-title">📦 Список деталей</div>
+      <div class="item-list" id="partList"></div>
+    </div>
+
+    <!-- TAB 2: CUT LIST -->
+    <div class="tab-content" id="st2">
+      <div class="section-title">📋 Карта раскроя</div>
+      <div id="cutListWrap" style="overflow-x:auto"></div>
+    </div>
+
+    <!-- TAB 3: PROJECT -->
+    <div class="tab-content" id="st3">
+      <div class="section-title">📁 Проект</div>
+      <div class="form-row-full" style="margin-bottom:8px">
+        <label>Название проекта</label>
+        <input id="proj_name" value="Новый проект"/>
+      </div>
+      <div class="form-row-full" style="margin-bottom:8px">
+        <label>Заказчик</label>
+        <input id="proj_client" value=""/>
+      </div>
+      <div class="form-row-full" style="margin-bottom:8px">
+        <label>Пильный зазор (мм)</label>
+        <input id="saw_kerf" type="number" value="4" min="0" max="20"/>
+      </div>
+      <div class="form-row-full" style="margin-bottom:8px">
+        <label>Отступ от края листа (мм)</label>
+        <input id="sheet_margin" type="number" value="0" min="0"/>
+      </div>
+      <div class="form-row-full" style="margin-bottom:8px">
+        <label>Алгоритм укладки</label>
+        <select id="algo_sel">
+          <option value="guillotine">Гильотинный (быстрый)</option>
+          <option value="maxrect">MaxRects (оптимальный)</option>
+        </select>
+      </div>
+      <div class="form-row-full" style="margin-bottom:16px">
+        <label>Сортировка деталей</label>
+        <select id="sort_sel">
+          <option value="area_desc">По площади ↓</option>
+          <option value="area_asc">По площади ↑</option>
+          <option value="width_desc">По ширине ↓</option>
+          <option value="height_desc">По длине ↓</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="optimize()">
+        ⚡ РАССЧИТАТЬ РАСКРОЙ
+      </button>
+      <div id="optStatus" style="font-size:.75rem;color:var(--muted);text-align:center;min-height:20px"></div>
+
+      <hr style="border-color:var(--border);margin:14px 0"/>
+      <div class="section-title">💰 Стоимость материала</div>
+      <div id="costBlock" style="font-size:.82rem;color:var(--text)"></div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- ── MAIN ── -->
+  <div class="main">
+    <!-- stats -->
+    <div class="stats-bar">
+      <div class="stat"><div class="val" id="stat_sheets">0</div><div class="lbl">Листов</div></div>
+      <div class="stat"><div class="val" id="stat_parts">0</div><div class="lbl">Деталей</div></div>
+      <div class="stat"><div class="val" id="stat_eff">—</div><div class="lbl">КПД %</div></div>
+      <div class="stat"><div class="val" id="stat_waste">—</div><div class="lbl">Отходы м²</div></div>
+    </div>
+
+    <!-- canvas toolbar -->
+    <div class="canvas-toolbar">
+      <span class="lbl">Масштаб:</span>
+      <button class="btn btn-ghost btn-sm" onclick="zoom(-0.1)">−</button>
+      <span id="zoomLbl" style="font-size:.8rem;min-width:38px;text-align:center">100%</span>
+      <button class="btn btn-ghost btn-sm" onclick="zoom(0.1)">+</button>
+      <button class="btn btn-ghost btn-sm" onclick="zoom(0)" data-tip="Сброс">⌂</button>
+      <span style="color:var(--border)">│</span>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer">
+        <input type="checkbox" id="chk_labels" checked onchange="render()"> Подписи
+      </label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer">
+        <input type="checkbox" id="chk_dims" checked onchange="render()"> Размеры
+      </label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer">
+        <input type="checkbox" id="chk_grid" onchange="render()"> Сетка
+      </label>
+      <div class="sheet-nav" id="sheetNav">
+        <button onclick="prevSheet()">◀</button>
+        <span id="sheetNavLbl" style="font-size:.8rem;color:var(--muted)">Лист 0/0</span>
+        <button onclick="nextSheet()">▶</button>
+      </div>
+    </div>
+
+    <!-- canvas -->
+    <div class="canvas-container" id="canvasContainer">
+      <canvas id="mainCanvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ MODALS ════════════════ -->
+<div class="modal-overlay" id="csvModal">
+  <div class="modal">
+    <h2>📥 Импорт деталей из CSV</h2>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:10px">
+      Формат: Название,Ширина,Длина,Количество,Лист<br>
+      Пример: Боковина,600,720,2,ДСП 16мм
+    </p>
+    <textarea id="csvText" rows="10"
+      style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+        border-radius:6px;padding:8px;font-size:.78rem;resize:vertical"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('csvModal')">Отмена</button>
+      <button class="btn btn-primary" onclick="doImportCSV()">Импортировать</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="printModal">
+  <div class="modal" style="width:700px;max-width:98vw">
+    <h2>🖨 Карта раскроя — предпросмотр</h2>
+    <div id="printPreview" style="background:#fff;color:#000;padding:16px;border-radius:6px;font-size:.8rem"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('printModal')">Закрыть</button>
+      <button class="btn btn-primary" onclick="window.print()">Печать</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   STATE
+══════════════════════════════════════════════════ */
+let state = {
+  sheets: [],   // {id,material,decor,w,h,qty,price,color}
+  parts:  [],   // {id,name,sheetId,w,h,qty,rot,edges:{t,b,l,r},color}
+  layouts:[],   // result from optimizer [{sheetIdx,sheetId,placements:[{partId,x,y,w,h,rotated}],waste}]
+  zoomLevel: 1,
+  currentSheet: 0,
+};
+let nextId = 1;
+
+/* ══════════════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value)||0;
+const int = id => parseInt($(id).value)||0;
+
+function closeModal(id){ $(id).classList.remove('open') }
+function openModal(id) { $(id).classList.add('open') }
+
+function uid(){ return nextId++ }
+
+function sheetLabel(sh){
+  return sh ? `${sh.material} — ${sh.decor} (${sh.w}×${sh.h})` : '—'
+}
+
+function formatArea(mm2){ return (mm2/1e6).toFixed(3)+'м²' }
+
+/* ══════════════════════════════════════════════════
+   SHEETS
+══════════════════════════════════════════════════ */
+function addSheet(){
+  const s = {
+    id: uid(),
+    material: $('s_mat').value,
+    decor:    $('s_decor').value.trim()||'—',
+    w:        num('s_w'),
+    h:        num('s_h'),
+    qty:      int('s_qty'),
+    price:    num('s_price'),
+    color:    $('s_color').value,
+  };
+  if(s.w<10||s.h<10){alert('Введите корректные размеры листа');return}
+  state.sheets.push(s);
+  renderSheetList();
+  updatePartSheetSelect();
+  updateStats();
+}
+
+function removeSheet(id){
+  state.sheets = state.sheets.filter(s=>s.id!==id);
+  state.parts  = state.parts.filter(p=>p.sheetId!==id);
+  renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats();
+}
+
+function renderSheetList(){
+  const el = $('sheetList');
+  if(!state.sheets.length){
+    el.innerHTML='<div style="color:var(--muted);font-size:.75rem;text-align:center;padding:12px">Нет листов</div>';
+    return;
+  }
+  el.innerHTML = state.sheets.map(s=>`
+    <div class="item-card">
+      <div class="color-dot" style="background:${s.color}"></div>
+      <div class="info">
+        <strong>${s.material} — ${s.decor}</strong>
+        <span>${s.w}×${s.h} мм · ${s.qty} шт · ${s.price?s.price+'₽':'бесплатно'}</span>
+        <div style="margin-top:3px">
+          <div class="progress-wrap" style="width:120px">
+            <div class="progress-bar" style="width:0%;background:${s.color}" id="prog_${s.id}"></div>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-danger btn-sm tooltip" data-tip="Удалить" onclick="removeSheet(${s.id})">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════════════════
+   PARTS
+══════════════════════════════════════════════════ */
+function updatePartSheetSelect(){
+  const sel = $('p_sheet');
+  const val = sel.value;
+  sel.innerHTML = state.sheets.map(s=>`<option value="${s.id}">${sheetLabel(s)}</option>`).join('');
+  if(val) sel.value = val;
+}
+
+function addPart(){
+  if(!state.sheets.length){alert('Сначала добавьте хотя бы один лист материала');return}
+  const sheetId = parseInt($('p_sheet').value);
+  const p = {
+    id: uid(),
+    name:    $('p_name').value.trim()||'Деталь',
+    sheetId,
+    w:       num('p_w'),
+    h:       num('p_h'),
+    qty:     int('p_qty'),
+    rot:     int('p_rot'),
+    edges:{t:$('e_t').checked,b:$('e_b').checked,l:$('e_l').checked,r:$('e_r').checked},
+    color:   $('p_color').value,
+  };
+  if(p.w<1||p.h<1){alert('Введите корректные размеры детали');return}
+  state.parts.push(p);
+  renderPartList();
+  updateStats();
+}
+
+function removePart(id){
+  state.parts = state.parts.filter(p=>p.id!==id);
+  renderPartList(); updateStats();
+}
+
+function renderPartList(){
+  const el = $('partList');
+  if(!state.parts.length){
+    el.innerHTML='<div style="color:var(--muted);font-size:.75rem;text-align:center;padding:12px">Нет деталей</div>';
+    return;
+  }
+  el.innerHTML = state.parts.map(p=>{
+    const sh = state.sheets.find(s=>s.id===p.sheetId);
+    const edges = [
+      p.edges.t?'T':'', p.edges.b?'B':'', p.edges.l?'L':'', p.edges.r?'R':''
+    ].filter(Boolean).join('/');
+    return `
+    <div class="item-card">
+      <div class="color-dot" style="background:${p.color}"></div>
+      <div class="info">
+        <strong>${p.name}</strong>
+        <span>${p.w}×${p.h} мм · ${p.qty}шт · ${sh?sh.material:'—'}</span>
+        ${edges?`<span style="color:var(--yellow);font-size:.65rem">Кромка: ${edges}</span>`:''}
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" onclick="editPart(${p.id})">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="removePart(${p.id})">✕</button>
+      </div>
+    </div>`}).join('');
+}
+
+function editPart(id){
+  const p = state.parts.find(x=>x.id===id);
+  if(!p) return;
+  $('p_name').value = p.name;
+  $('p_w').value    = p.w;
+  $('p_h').value    = p.h;
+  $('p_qty').value  = p.qty;
+  $('p_rot').value  = p.rot;
+  $('p_color').value= p.color;
+  $('e_t').checked  = p.edges.t;
+  $('e_b').checked  = p.edges.b;
+  $('e_l').checked  = p.edges.l;
+  $('e_r').checked  = p.edges.r;
+  updatePartSheetSelect();
+  $('p_sheet').value = p.sheetId;
+  removePart(id);
+  sideTabByIdx(1);
+}
+
+/* ══════════════════════════════════════════════════
+   CSV
+══════════════════════════════════════════════════ */
+function importPartsCSV(){ openModal('csvModal') }
+function closeCSVModal(){ closeModal('csvModal') }
+
+function doImportCSV(){
+  const lines = $('csvText').value.trim().split('\n');
+  let added=0;
+  for(const line of lines){
+    const [name,w,h,qty,mat] = line.split(',').map(x=>x?.trim());
+    if(!name||!w||!h) continue;
+    const sh = state.sheets.find(s=>s.material===mat)||state.sheets[0];
+    if(!sh){alert('Сначала добавьте лист материала');return}
+    state.parts.push({
+      id:uid(), name, sheetId:sh.id,
+      w:parseFloat(w)||0, h:parseFloat(h)||0, qty:parseInt(qty)||1, rot:0,
+      edges:{t:false,b:false,l:false,r:false}, color:'#2e7d32'
+    });
+    added++;
+  }
+  renderPartList(); updateStats(); closeModal('csvModal');
+  alert(`Импортировано ${added} деталей`);
+}
+
+function exportPartsCSV(){
+  const rows = ['Название,Ширина,Длина,Количество,Материал'];
+  state.parts.forEach(p=>{
+    const sh = state.sheets.find(s=>s.id===p.sheetId);
+    rows.push(`${p.name},${p.w},${p.h},${p.qty},${sh?.material||''}`);
+  });
+  const blob = new Blob([rows.join('\n')],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='detali.csv'; a.click();
+}
+
+function clearParts(){ if(confirm('Очистить все детали?')){ state.parts=[]; renderPartList(); updateStats() } }
+
+/* ══════════════════════════════════════════════════
+   STATS
+══════════════════════════════════════════════════ */
+function updateStats(){
+  let totalParts = state.parts.reduce((a,p)=>a+p.qty,0);
+  $('stat_sheets').textContent = state.sheets.reduce((a,s)=>a+s.qty,0);
+  $('stat_parts').textContent  = totalParts;
+  if(state.layouts.length){
+    let usedArea=0, totalArea=0;
+    state.layouts.forEach(l=>{
+      const sh = state.sheets.find(s=>s.id===l.sheetId);
+      if(!sh) return;
+      totalArea += sh.w*sh.h;
+      l.placements.forEach(pl=>{ usedArea += pl.w*pl.h });
+    });
+    const eff = totalArea>0?(usedArea/totalArea*100):0;
+    $('stat_eff').textContent   = eff.toFixed(1)+'%';
+    $('stat_waste').textContent = ((totalArea-usedArea)/1e6).toFixed(3);
+  } else {
+    $('stat_eff').textContent  = '—';
+    $('stat_waste').textContent= '—';
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   OPTIMIZER  (MaxRects / Guillotine)
+══════════════════════════════════════════════════ */
+function optimize(){
+  if(!state.sheets.length){alert('Добавьте листы материала');return}
+  if(!state.parts.length) {alert('Добавьте детали для раскроя');return}
+
+  const kerf   = int('saw_kerf');
+  const margin = int('sheet_margin');
+  const algo   = $('algo_sel').value;
+  const sort   = $('sort_sel').value;
+
+  // Expand parts by qty
+  let items = [];
+  state.parts.forEach(p=>{
+    for(let i=0;i<p.qty;i++) items.push({...p, _idx:i, _key:`${p.id}_${i}`});
+  });
+
+  // Sort
+  const sortFn = {
+    area_desc:(a,b)=>b.w*b.h - a.w*a.h,
+    area_asc: (a,b)=>a.w*a.h - b.w*b.h,
+    width_desc:(a,b)=>b.w-a.w,
+    height_desc:(a,b)=>b.h-a.h,
+  }[sort]||(a,b)=>b.w*b.h-a.w*a.h;
+  items.sort(sortFn);
+
+  // Group by sheetId
+  const groups = {};
+  items.forEach(it=>{
+    if(!groups[it.sheetId]) groups[it.sheetId]=[];
+    groups[it.sheetId].push(it);
+  });
+
+  state.layouts = [];
+  let allPlaced = true;
+
+  for(const sheetId in groups){
+    const sh = state.sheets.find(s=>s.id==sheetId);
+    if(!sh) continue;
+    const shItems = groups[sheetId];
+    const shW = sh.w - margin*2;
+    const shH = sh.h - margin*2;
+
+    // Pack onto multiple sheet instances
+    let remaining = [...shItems];
+    let sheetIdx  = 0;
+
+    while(remaining.length > 0 && sheetIdx < sh.qty){
+      let placements;
+      if(algo==='maxrect'){
+        placements = packMaxRects(shW, shH, remaining, kerf, sh.rot||0);
+      } else {
+        placements = packGuillotine(shW, shH, remaining, kerf);
+      }
+      if(placements.placed.length===0) { allPlaced=false; break; }
+
+      state.layouts.push({
+        sheetIdx, sheetId: sh.id, sheetW:sh.w, sheetH:sh.h, margin,
+        placements: placements.placed.map(pl=>({
+          ...pl, x:pl.x+margin, y:pl.y+margin,
+          partId: pl.item.id, name: pl.item.name,
+          color: pl.item.color, edges: pl.item.edges,
+        })),
+      });
+      remaining = placements.unplaced;
+      sheetIdx++;
+    }
+    if(remaining.length>0) allPlaced=false;
+  }
+
+  // Update progress bars per sheet
+  state.sheets.forEach(sh=>{
+    const shLayouts = state.layouts.filter(l=>l.sheetId===sh.id);
+    let used=0;
+    shLayouts.forEach(l=>l.placements.forEach(pl=>used+=pl.w*pl.h));
+    const total = sh.w*sh.h*sh.qty;
+    const pct   = total>0?Math.min(100,used/total*100):0;
+    const bar   = $('prog_'+sh.id);
+    if(bar){ bar.style.width=pct+'%'; bar.style.background=pct>80?'var(--green)':pct>50?'var(--yellow)':'var(--red)'}
+  });
+
+  state.currentSheet = 0;
+  updateStats();
+  render();
+  renderCutList();
+  updateCostBlock();
+  $('optStatus').textContent = allPlaced
+    ? `✅ Все ${items.length} деталей размещены на ${state.layouts.length} листах`
+    : `⚠️ Часть деталей не помещается — увеличьте количество листов`;
+  sideTabByIdx(2);
+}
+
+/* ────── MaxRects Algorithm ────── */
+function packMaxRects(W, H, items, kerf, canRotate){
+  let freeRects = [{x:0,y:0,w:W,h:H}];
+  const placed  = [];
+  const unplaced = [];
+
+  for(const item of items){
+    let best=null, bestScore=Infinity, bestFree=-1, bestRotated=false;
+
+    for(let fi=0;fi<freeRects.length;fi++){
+      const fr = freeRects[fi];
+      // Normal
+      if(item.w+kerf<=fr.w && item.h+kerf<=fr.h){
+        const score = fr.w*fr.h - item.w*item.h;
+        if(score<bestScore){bestScore=score;best=fr;bestFree=fi;bestRotated=false}
+      }
+      // Rotated (if allowed)
+      if(item.rot!==1 && item.h+kerf<=fr.w && item.w+kerf<=fr.h){
+        const score = fr.w*fr.h - item.h*item.w;
+        if(score<bestScore){bestScore=score;best=fr;bestFree=fi;bestRotated=true}
+      }
+    }
+
+    if(!best){ unplaced.push(item); continue; }
+
+    const pw = bestRotated ? item.h : item.w;
+    const ph = bestRotated ? item.w : item.h;
+    placed.push({x:best.x,y:best.y,w:pw,h:ph,rotated:bestRotated,item});
+
+    // Split remaining free rects
+    const newRects = [];
+    for(const fr of freeRects){
+      if(!rectsOverlap(fr,{x:best.x,y:best.y,w:pw+kerf,h:ph+kerf})){
+        newRects.push(fr); continue;
+      }
+      if(best.x > fr.x)          newRects.push({x:fr.x, y:fr.y, w:best.x-fr.x, h:fr.h});
+      if(best.x+pw+kerf < fr.x+fr.w) newRects.push({x:best.x+pw+kerf,y:fr.y,w:fr.x+fr.w-(best.x+pw+kerf),h:fr.h});
+      if(best.y > fr.y)          newRects.push({x:fr.x, y:fr.y, w:fr.w, h:best.y-fr.y});
+      if(best.y+ph+kerf < fr.y+fr.h) newRects.push({x:fr.x,y:best.y+ph+kerf,w:fr.w,h:fr.y+fr.h-(best.y+ph+kerf)});
+    }
+    // Remove contained rects
+    freeRects = newRects.filter(r=> !newRects.some(r2=> r2!==r && containsRect(r2,r)));
+  }
+  return {placed, unplaced};
+}
+
+function rectsOverlap(a,b){
+  return !(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y);
+}
+function containsRect(a,b){
+  return a.x<=b.x && a.y<=b.y && a.x+a.w>=b.x+b.w && a.y+a.h>=b.y+b.h;
+}
+
+/* ────── Guillotine Algorithm ────── */
+function packGuillotine(W, H, items, kerf){
+  let shelves=[{x:0,y:0,w:W,h:H,usedW:0,maxH:0}];
+  const placed=[], unplaced=[];
+  let curShelf=0, shelfY=0, shelfH=0;
+  let freeX=0, freeY=0;
+  let spaces=[{x:0,y:0,w:W,h:H}];
+
+  for(const item of items){
+    let found=false;
+    for(let i=0;i<spaces.length;i++){
+      const sp=spaces[i];
+      for(const [pw,ph,rot] of getCandidates(item, kerf)){
+        if(pw<=sp.w && ph<=sp.h){
+          placed.push({x:sp.x,y:sp.y,w:pw-(rot?0:0),h:ph,rotated:rot,item});
+          const newSpaces=[];
+          // right split
+          if(sp.w-pw-kerf>10) newSpaces.push({x:sp.x+pw+kerf,y:sp.y,w:sp.w-pw-kerf,h:ph});
+          // bottom split
+          if(sp.h-ph-kerf>10) newSpaces.push({x:sp.x,y:sp.y+ph+kerf,w:sp.w,h:sp.h-ph-kerf});
+          spaces.splice(i,1,...newSpaces);
+          found=true; break;
+        }
+      }
+      if(found) break;
+    }
+    if(!found) unplaced.push(item);
+  }
+  return {placed,unplaced};
+}
+
+function getCandidates(item, kerf){
+  const arr=[[item.w+kerf,item.h+kerf,false]];
+  if(item.rot!==1 && (item.w!==item.h))
+    arr.push([item.h+kerf,item.w+kerf,true]);
+  return arr;
+}
+
+/* ══════════════════════════════════════════════════
+   CUT LIST
+══════════════════════════════════════════════════ */
+function renderCutList(){
+  const el = $('cutListWrap');
+  if(!state.layouts.length){ el.innerHTML='<p style="color:var(--muted);font-size:.75rem">Нажмите «Рассчитать раскрой»</p>'; return; }
+  let rows='';
+  state.layouts.forEach((l,i)=>{
+    const sh = state.sheets.find(s=>s.id===l.sheetId);
+    rows+=`<tr><td colspan="5" style="background:var(--card);font-weight:700;color:var(--accent);padding-top:8px">
+      Лист ${i+1}: ${sh?sh.material+' '+sh.decor:''} ${l.sheetW}×${l.sheetH}</td></tr>`;
+    l.placements.forEach((pl,j)=>{
+      const edges=[pl.edges?.t?'T':'',pl.edges?.b?'B':'',pl.edges?.l?'L':'',pl.edges?.r?'R':''].filter(Boolean).join('/');
+      rows+=`<tr>
+        <td>${j+1}</td>
+        <td>${pl.name}</td>
+        <td>${pl.w}×${pl.h}</td>
+        <td>${pl.rotated?'90°':'0°'}</td>
+        <td>${edges||'—'}</td>
+      </tr>`;
+    });
+  });
+  el.innerHTML=`<table class="cut-table">
+    <thead><tr><th>#</th><th>Деталь</th><th>Размер</th><th>Поворот</th><th>Кромка</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+/* ══════════════════════════════════════════════════
+   CANVAS RENDER
+══════════════════════════════════════════════════ */
+function render(){
+  const canvas = $('mainCanvas');
+  const ctx    = canvas.getContext('2d');
+  const showLabels = $('chk_labels').checked;
+  const showDims   = $('chk_dims').checked;
+  const showGrid   = $('chk_grid').checked;
+  const z = state.zoomLevel;
+
+  if(!state.layouts.length){
+    canvas.width=800; canvas.height=600;
+    ctx.fillStyle='#131f2c';
+    ctx.fillRect(0,0,800,600);
+    ctx.fillStyle='#3a5570';
+    ctx.font='16px Segoe UI';
+    ctx.textAlign='center';
+    ctx.fillText('Нажмите «Рассчитать раскрой» для отображения схемы',400,300);
+    $('sheetNavLbl').textContent='Лист 0/0';
+    return;
+  }
+
+  const l = state.layouts[state.currentSheet];
+  if(!l){ render(); return; }
+  $('sheetNavLbl').textContent=`Лист ${state.currentSheet+1}/${state.layouts.length}`;
+
+  const SCALE = z * 0.18; // 1mm = SCALE px
+  const W = Math.round(l.sheetW*SCALE)+40;
+  const H = Math.round(l.sheetH*SCALE)+40;
+  canvas.width  = W;
+  canvas.height = H;
+
+  // Background
+  ctx.fillStyle='#0d1820';
+  ctx.fillRect(0,0,W,H);
+
+  // Sheet background
+  const ox=20, oy=20;
+  const sw = l.sheetW*SCALE, sh = l.sheetH*SCALE;
+  ctx.fillStyle='#1a2e40';
+  ctx.fillRect(ox,oy,sw,sh);
+  ctx.strokeStyle='#3a5570';
+  ctx.lineWidth=1.5;
+  ctx.strokeRect(ox,oy,sw,sh);
+
+  // Grid
+  if(showGrid){
+    ctx.strokeStyle='rgba(255,255,255,.04)';
+    ctx.lineWidth=0.5;
+    const step=100*SCALE;
+    for(let x=step;x<sw;x+=step){ ctx.beginPath();ctx.moveTo(ox+x,oy);ctx.lineTo(ox+x,oy+sh);ctx.stroke() }
+    for(let y=step;y<sh;y+=step){ ctx.beginPath();ctx.moveTo(ox,oy+y);ctx.lineTo(ox+sw,oy+y);ctx.stroke() }
+  }
+
+  // Margin lines
+  if(l.margin>0){
+    ctx.strokeStyle='rgba(255,200,0,.25)';
+    ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    const m=l.margin*SCALE;
+    ctx.strokeRect(ox+m,oy+m,sw-2*m,sh-2*m);
+    ctx.setLineDash([]);
+  }
+
+  // Placements
+  l.placements.forEach((pl,i)=>{
+    const px = ox + pl.x*SCALE;
+    const py = oy + pl.y*SCALE;
+    const pw = pl.w*SCALE;
+    const ph = pl.h*SCALE;
+
+    // Fill
+    ctx.fillStyle = hexAlpha(pl.color, 0.75);
+    ctx.fillRect(px,py,pw,ph);
+
+    // Border
+    ctx.strokeStyle= lighten(pl.color, 40);
+    ctx.lineWidth=1.2;
+    ctx.strokeRect(px+0.5,py+0.5,pw-1,ph-1);
+
+    // Edge banding
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#f1c40f';
+    if(pl.edges?.t){ ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+pw,py);ctx.stroke() }
+    if(pl.edges?.b){ ctx.beginPath();ctx.moveTo(px,py+ph);ctx.lineTo(px+pw,py+ph);ctx.stroke() }
+    if(pl.edges?.l){ ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+ph);ctx.stroke() }
+    if(pl.edges?.r){ ctx.beginPath();ctx.moveTo(px+pw,py);ctx.lineTo(px+pw,py+ph);ctx.stroke() }
+    ctx.lineWidth=1;
+
+    // Rotation indicator
+    if(pl.rotated){
+      ctx.fillStyle='rgba(255,255,255,.25)';
+      ctx.font=`${Math.min(10,pw*.25)}px Arial`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('↺',px+pw-8,py+8);
+    }
+
+    // Label
+    if(showLabels && pw>20 && ph>14){
+      ctx.save();
+      const fontSize=Math.min(11,pw*.13,ph*.18);
+      ctx.font=`600 ${fontSize}px Segoe UI`;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle='rgba(255,255,255,.9)';
+      ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=3;
+      // Clip to part rect
+      ctx.beginPath(); ctx.rect(px+2,py+2,pw-4,ph-4); ctx.clip();
+      ctx.fillText(pl.name,px+pw/2,py+ph/2-(showDims?fontSize*.6:0));
+      ctx.shadowBlur=0;
+
+      if(showDims){
+        ctx.font=`${Math.max(7,fontSize*.8)}px Segoe UI`;
+        ctx.fillStyle='rgba(255,255,255,.6)';
+        ctx.fillText(`${pl.w}×${pl.h}`,px+pw/2,py+ph/2+fontSize*.8);
+      }
+      ctx.restore();
+    }
+  });
+
+  // Sheet dimensions
+  ctx.fillStyle='var(--muted)';
+  ctx.font='10px Segoe UI';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#7a95ae';
+  // width label
+  ctx.fillText(`${l.sheetW} мм`,ox+sw/2,oy-8);
+  // height label
+  ctx.save();
+  ctx.translate(ox-10,oy+sh/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText(`${l.sheetH} мм`,0,0);
+  ctx.restore();
+}
+
+function hexAlpha(hex,a){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function lighten(hex,amt){
+  let r=parseInt(hex.slice(1,3),16)+amt;
+  let g=parseInt(hex.slice(3,5),16)+amt;
+  let b=parseInt(hex.slice(5,7),16)+amt;
+  return `rgb(${Math.min(255,r)},${Math.min(255,g)},${Math.min(255,b)})`;
+}
+
+/* ══════════════════════════════════════════════════
+   ZOOM / NAVIGATION
+══════════════════════════════════════════════════ */
+function zoom(delta){
+  if(delta===0){ state.zoomLevel=1 }
+  else { state.zoomLevel = Math.max(0.2, Math.min(4, state.zoomLevel+delta)) }
+  $('zoomLbl').textContent = Math.round(state.zoomLevel*100)+'%';
+  render();
+}
+function prevSheet(){ if(state.currentSheet>0){ state.currentSheet--; render() } }
+function nextSheet(){ if(state.currentSheet<state.layouts.length-1){ state.currentSheet++; render() } }
+
+/* ══════════════════════════════════════════════════
+   TABS
+══════════════════════════════════════════════════ */
+function sideTab(i, el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  $('st'+i).classList.add('active');
+}
+function sideTabByIdx(i){
+  const tabs = document.querySelectorAll('.tab');
+  sideTab(i, tabs[i]);
+}
+
+/* ══════════════════════════════════════════════════
+   COST
+══════════════════════════════════════════════════ */
+function updateCostBlock(){
+  if(!state.layouts.length){ $('costBlock').innerHTML=''; return }
+  let total=0;
+  const usedSheets={};
+  state.layouts.forEach(l=>{ usedSheets[l.sheetId]=(usedSheets[l.sheetId]||0)+1 });
+  let html='';
+  for(const [sid,cnt] of Object.entries(usedSheets)){
+    const sh=state.sheets.find(s=>s.id==sid);
+    if(!sh) continue;
+    const cost=sh.price*cnt;
+    total+=cost;
+    html+=`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">
+      <span>${sh.material} ${sh.decor} ×${cnt}</span>
+      <span style="color:var(--green)">${cost} ₽</span>
+    </div>`;
+  }
+  html+=`<div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700">
+    <span>Итого материал:</span>
+    <span style="color:var(--accent)">${total} ₽</span>
+  </div>`;
+  $('costBlock').innerHTML=html;
+}
+
+/* ══════════════════════════════════════════════════
+   PROJECT SAVE/LOAD
+══════════════════════════════════════════════════ */
+function saveProject(){
+  const data = {
+    name: $('proj_name').value,
+    client: $('proj_client').value,
+    sheets: state.sheets,
+    parts:  state.parts,
+    nextId,
+    kerf:   $('saw_kerf').value,
+    margin: $('sheet_margin').value,
+  };
+  localStorage.setItem('raskreoy_project', JSON.stringify(data));
+  alert('✅ Проект сохранён в браузере');
+}
+
+function loadProject(){
+  const raw = localStorage.getItem('raskreoy_project');
+  if(!raw){ alert('Нет сохранённых проектов'); return }
+  const data = JSON.parse(raw);
+  $('proj_name').value   = data.name||'';
+  $('proj_client').value = data.client||'';
+  $('saw_kerf').value    = data.kerf||4;
+  $('sheet_margin').value= data.margin||0;
+  state.sheets  = data.sheets||[];
+  state.parts   = data.parts||[];
+  nextId = data.nextId||1;
+  state.layouts = [];
+  renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats(); render();
+  alert('✅ Проект загружен');
+}
+
+function newProject(){
+  if(!confirm('Создать новый проект? Текущие данные будут потеряны.')) return;
+  state={sheets:[],parts:[],layouts:[],zoomLevel:1,currentSheet:0};
+  nextId=1;
+  renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats(); render();
+  renderCutList(); $('costBlock').innerHTML=''; $('optStatus').textContent='';
+}
+
+/* ══════════════════════════════════════════════════
+   PRINT
+══════════════════════════════════════════════════ */
+function printCutList(){
+  const name = $('proj_name').value;
+  const client = $('proj_client').value;
+  let html=`<h2 style="margin-bottom:8px">${name}</h2>`;
+  if(client) html+=`<p>Заказчик: ${client}</p>`;
+  html+=`<p>Дата: ${new Date().toLocaleDateString('ru-RU')}</p><hr/>`;
+  html+=`<h3>Листы материала</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">
+    <tr><th>Материал</th><th>Декор</th><th>Размер</th><th>Кол-во</th><th>Цена</th></tr>`;
+  state.sheets.forEach(s=>{
+    html+=`<tr><td>${s.material}</td><td>${s.decor}</td><td>${s.w}×${s.h}</td><td>${s.qty}</td><td>${s.price}₽</td></tr>`;
+  });
+  html+=`</table><br/><h3>Детали</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">
+    <tr><th>Название</th><th>Ш×Д</th><th>Кол-во</th><th>Материал</th><th>Кромка</th></tr>`;
+  state.parts.forEach(p=>{
+    const sh=state.sheets.find(s=>s.id===p.sheetId);
+    const e=[p.edges.t?'T':'',p.edges.b?'B':'',p.edges.l?'L':'',p.edges.r?'R':''].filter(Boolean).join('/');
+    html+=`<tr><td>${p.name}</td><td>${p.w}×${p.h}</td><td>${p.qty}</td><td>${sh?.material||''}</td><td>${e||'—'}</td></tr>`;
+  });
+  html+=`</table>`;
+  if(state.layouts.length){
+    html+=`<br/><h3>Карта раскроя</h3>`;
+    state.layouts.forEach((l,i)=>{
+      const sh=state.sheets.find(s=>s.id===l.sheetId);
+      html+=`<h4>Лист ${i+1}: ${sh?sh.material+' '+sh.decor:''} ${l.sheetW}×${l.sheetH} мм</h4>
+      <table border="1" cellpadding="4" style="border-collapse:collapse;width:100%;margin-bottom:12px">
+      <tr><th>#</th><th>Деталь</th><th>Размер</th><th>Позиция X,Y</th><th>Поворот</th><th>Кромка</th></tr>`;
+      l.placements.forEach((pl,j)=>{
+        const e=[pl.edges?.t?'T':'',pl.edges?.b?'B':'',pl.edges?.l?'L':'',pl.edges?.r?'R':''].filter(Boolean).join('/');
+        html+=`<tr><td>${j+1}</td><td>${pl.name}</td><td>${pl.w}×${pl.h}</td>
+          <td>${pl.x},${pl.y}</td><td>${pl.rotated?'90°':'0°'}</td><td>${e||'—'}</td></tr>`;
+      });
+      html+=`</table>`;
+    });
+  }
+  $('printPreview').innerHTML=html;
+  openModal('printModal');
+}
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+render();
+renderSheetList();
+renderPartList();
+renderCutList();
+</script>
+</body>
+</html>
