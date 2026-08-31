@@ -363,51 +363,63 @@ canvas{border:2px solid var(--border);border-radius:4px;cursor:crosshair;
 </div>
 
 <script>
-/* ══════════════════════════════════════════════════
-   STATE
-══════════════════════════════════════════════════ */
-let state = {
-  sheets: [],   // {id,material,decor,w,h,qty,price,color}
-  parts:  [],   // {id,name,sheetId,w,h,qty,rot,edges:{t,b,l,r},color}
-  layouts:[],   // result from optimizer [{sheetIdx,sheetId,placements:[{partId,x,y,w,h,rotated}],waste}]
+/* ═══════════════════════════════════════════
+   STATE  (ES5 compatible)
+═══════════════════════════════════════════ */
+var state = {
+  sheets: [],
+  parts:  [],
+  layouts:[],
   zoomLevel: 1,
-  currentSheet: 0,
+  currentSheet: 0
 };
-let nextId = 1;
+var nextId = 1;
 
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    UTILS
-══════════════════════════════════════════════════ */
-const $ = id => document.getElementById(id);
-const num = id => parseFloat($(id) ? $(id).value : 0) || 0;
-const int = id => parseInt($(id) ? $(id).value : 0) || 0;
+═══════════════════════════════════════════ */
+function gid(id){ return document.getElementById(id); }
+function num(id){ var el=gid(id); return el ? (parseFloat(el.value)||0) : 0; }
+function int(id){ var el=gid(id); return el ? (parseInt(el.value)||0) : 0; }
+function closeModal(id){ gid(id).className = gid(id).className.replace(' open',''); }
+function openModal(id) { if(gid(id).className.indexOf('open')===-1) gid(id).className += ' open'; }
+function uid(){ return nextId++; }
+function sheetLabel(sh){ return sh ? sh.material + ' — ' + sh.decor + ' (' + sh.w + 'x' + sh.h + ')' : '—'; }
+function hasClass(el,cls){ return (' '+el.className+' ').indexOf(' '+cls+' ')>-1; }
+function addClass(el,cls){ if(!hasClass(el,cls)) el.className += ' '+cls; }
+function removeClass(el,cls){ el.className = el.className.replace(new RegExp('(^|\\s)'+cls+'(\\s|$)','g'),' ').trim(); }
 
-function closeModal(id){ $(id).classList.remove('open') }
-function openModal(id) { $(id).classList.add('open') }
-
-function uid(){ return nextId++ }
-
-function sheetLabel(sh){
-  return sh ? `${sh.material} — ${sh.decor} (${sh.w}×${sh.h})` : '—'
+/* ═══════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════ */
+function sideTab(i, el){
+  var tabs = document.querySelectorAll('.sidebar .tab');
+  var contents = document.querySelectorAll('.sidebar .tab-content');
+  for(var t=0;t<tabs.length;t++) removeClass(tabs[t],'active');
+  for(var c=0;c<contents.length;c++) removeClass(contents[c],'active');
+  addClass(el,'active');
+  addClass(gid('st'+i),'active');
+}
+function sideTabByIdx(i){
+  var tabs = document.querySelectorAll('.sidebar .tab');
+  if(tabs[i]) sideTab(i, tabs[i]);
 }
 
-function formatArea(mm2){ return (mm2/1e6).toFixed(3)+'м²' }
-
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    SHEETS
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function addSheet(){
-  const s = {
+  var s = {
     id: uid(),
-    material: $('s_mat').value,
-    decor:    $('s_decor').value.trim()||'—',
-    w:        num('s_w'),
-    h:        num('s_h'),
-    qty:      int('s_qty'),
-    price:    num('s_price'),
-    color:    $('s_color').value,
+    material: gid('s_mat').value,
+    decor: (gid('s_decor').value.trim() || '—'),
+    w: num('s_w'),
+    h: num('s_h'),
+    qty: int('s_qty'),
+    price: num('s_price'),
+    color: gid('s_color').value
   };
-  if(s.w<10||s.h<10){alert('Введите корректные размеры листа');return}
+  if(s.w < 10 || s.h < 10){ alert('Введите корректные размеры листа'); return; }
   state.sheets.push(s);
   renderSheetList();
   updatePartSheetSelect();
@@ -415,669 +427,734 @@ function addSheet(){
 }
 
 function removeSheet(id){
-  state.sheets = state.sheets.filter(s=>s.id!==id);
-  state.parts  = state.parts.filter(p=>p.sheetId!==id);
+  var ns = [], np = [];
+  for(var i=0;i<state.sheets.length;i++) if(state.sheets[i].id !== id) ns.push(state.sheets[i]);
+  for(var j=0;j<state.parts.length;j++)  if(state.parts[j].sheetId !== id) np.push(state.parts[j]);
+  state.sheets = ns; state.parts = np;
   renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats();
 }
 
-function renderSheetList(){
-  const el = $('sheetList');
-  if(!state.sheets.length){
-    el.innerHTML='<div style="color:var(--muted);font-size:.75rem;text-align:center;padding:12px">Нет листов</div>';
-    return;
-  }
-  el.innerHTML = state.sheets.map(s=>`
-    <div class="item-card">
-      <div class="color-dot" style="background:${s.color}"></div>
-      <div class="info">
-        <strong>${s.material} — ${s.decor}</strong>
-        <span>${s.w}×${s.h} мм · ${s.qty} шт · ${s.price?s.price+'₽':'бесплатно'}</span>
-        <div style="margin-top:3px">
-          <div class="progress-wrap" style="width:120px">
-            <div class="progress-bar" style="width:0%;background:${s.color}" id="prog_${s.id}"></div>
-          </div>
-        </div>
-      </div>
-      <div class="actions">
-        <button class="btn btn-danger btn-sm tooltip" data-tip="Удалить" onclick="removeSheet(${s.id})">✕</button>
-      </div>
-    </div>`).join('');
+function findById(arr, id){
+  for(var i=0;i<arr.length;i++) if(arr[i].id === id) return arr[i];
+  return null;
 }
 
-/* ══════════════════════════════════════════════════
+function renderSheetList(){
+  var el = gid('sheetList');
+  if(!state.sheets.length){
+    el.innerHTML = '<div style="color:#7a95ae;font-size:.75rem;text-align:center;padding:12px">Нет листов</div>';
+    return;
+  }
+  var html = '';
+  for(var i=0;i<state.sheets.length;i++){
+    var s = state.sheets[i];
+    var priceStr = s.price ? (s.price + ' руб.') : 'бесплатно';
+    html += '<div class="item-card">'
+      + '<div class="color-dot" style="background:' + s.color + '"></div>'
+      + '<div class="info">'
+      + '<strong>' + s.material + ' — ' + s.decor + '</strong>'
+      + '<span>' + s.w + 'x' + s.h + ' мм, ' + s.qty + ' шт, ' + priceStr + '</span>'
+      + '<div style="margin-top:3px"><div class="progress-wrap" style="width:120px">'
+      + '<div class="progress-bar" style="width:0%;background:' + s.color + '" id="prog_' + s.id + '"></div>'
+      + '</div></div>'
+      + '</div>'
+      + '<div class="actions">'
+      + '<button class="btn btn-danger btn-sm" onclick="removeSheet(' + s.id + ')">X</button>'
+      + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+/* ═══════════════════════════════════════════
    PARTS
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function updatePartSheetSelect(){
-  const sel = $('p_sheet');
-  const val = sel.value;
-  sel.innerHTML = state.sheets.map(s=>`<option value="${s.id}">${sheetLabel(s)}</option>`).join('');
+  var sel = gid('p_sheet');
+  if(!sel) return;
+  var val = sel.value;
+  var html = '';
+  for(var i=0;i<state.sheets.length;i++){
+    var s = state.sheets[i];
+    html += '<option value="' + s.id + '">' + sheetLabel(s) + '</option>';
+  }
+  sel.innerHTML = html;
   if(val) sel.value = val;
 }
 
 function addPart(){
-  if(!state.sheets.length){alert('Сначала добавьте хотя бы один лист материала');return}
-  const sheetId = parseInt($('p_sheet').value);
-  const p = {
+  if(!state.sheets.length){ alert('Сначала добавьте хотя бы один лист материала'); return; }
+  var sheetId = parseInt(gid('p_sheet').value);
+  var p = {
     id: uid(),
-    name:    $('p_name').value.trim()||'Деталь',
-    sheetId,
-    w:       num('p_w'),
-    h:       num('p_h'),
-    qty:     int('p_qty'),
-    rot:     int('p_rot'),
-    edges:{t:$('e_t').checked,b:$('e_b').checked,l:$('e_l').checked,r:$('e_r').checked},
-    color:   $('p_color').value,
+    name: (gid('p_name').value.trim() || 'Деталь'),
+    sheetId: sheetId,
+    w: num('p_w'),
+    h: num('p_h'),
+    qty: int('p_qty'),
+    rot: int('p_rot'),
+    edges: {
+      t: gid('e_t').checked,
+      b: gid('e_b').checked,
+      l: gid('e_l').checked,
+      r: gid('e_r').checked
+    },
+    color: gid('p_color').value
   };
-  if(p.w<1||p.h<1){alert('Введите корректные размеры детали');return}
+  if(p.w < 1 || p.h < 1){ alert('Введите корректные размеры детали'); return; }
   state.parts.push(p);
   renderPartList();
   updateStats();
 }
 
 function removePart(id){
-  state.parts = state.parts.filter(p=>p.id!==id);
+  var np = [];
+  for(var i=0;i<state.parts.length;i++) if(state.parts[i].id !== id) np.push(state.parts[i]);
+  state.parts = np;
   renderPartList(); updateStats();
 }
 
-function renderPartList(){
-  const el = $('partList');
-  if(!state.parts.length){
-    el.innerHTML='<div style="color:var(--muted);font-size:.75rem;text-align:center;padding:12px">Нет деталей</div>';
-    return;
-  }
-  el.innerHTML = state.parts.map(p=>{
-    const sh = state.sheets.find(s=>s.id===p.sheetId);
-    const edges = [
-      p.edges.t?'T':'', p.edges.b?'B':'', p.edges.l?'L':'', p.edges.r?'R':''
-    ].filter(Boolean).join('/');
-    return `
-    <div class="item-card">
-      <div class="color-dot" style="background:${p.color}"></div>
-      <div class="info">
-        <strong>${p.name}</strong>
-        <span>${p.w}×${p.h} мм · ${p.qty}шт · ${sh?sh.material:'—'}</span>
-        ${edges?`<span style="color:var(--yellow);font-size:.65rem">Кромка: ${edges}</span>`:''}
-      </div>
-      <div class="actions">
-        <button class="btn btn-ghost btn-sm" onclick="editPart(${p.id})">✏</button>
-        <button class="btn btn-danger btn-sm" onclick="removePart(${p.id})">✕</button>
-      </div>
-    </div>`}).join('');
-}
-
 function editPart(id){
-  const p = state.parts.find(x=>x.id===id);
+  var p = findById(state.parts, id);
   if(!p) return;
-  $('p_name').value = p.name;
-  $('p_w').value    = p.w;
-  $('p_h').value    = p.h;
-  $('p_qty').value  = p.qty;
-  $('p_rot').value  = p.rot;
-  $('p_color').value= p.color;
-  $('e_t').checked  = p.edges.t;
-  $('e_b').checked  = p.edges.b;
-  $('e_l').checked  = p.edges.l;
-  $('e_r').checked  = p.edges.r;
+  gid('p_name').value  = p.name;
+  gid('p_w').value     = p.w;
+  gid('p_h').value     = p.h;
+  gid('p_qty').value   = p.qty;
+  gid('p_rot').value   = p.rot;
+  gid('p_color').value = p.color;
+  gid('e_t').checked   = p.edges.t;
+  gid('e_b').checked   = p.edges.b;
+  gid('e_l').checked   = p.edges.l;
+  gid('e_r').checked   = p.edges.r;
   updatePartSheetSelect();
-  $('p_sheet').value = p.sheetId;
+  gid('p_sheet').value = p.sheetId;
   removePart(id);
   sideTabByIdx(1);
 }
 
-/* ══════════════════════════════════════════════════
+function renderPartList(){
+  var el = gid('partList');
+  if(!state.parts.length){
+    el.innerHTML = '<div style="color:#7a95ae;font-size:.75rem;text-align:center;padding:12px">Нет деталей</div>';
+    return;
+  }
+  var html = '';
+  for(var i=0;i<state.parts.length;i++){
+    var p = state.parts[i];
+    var sh = findById(state.sheets, p.sheetId);
+    var edges = [];
+    if(p.edges.t) edges.push('T');
+    if(p.edges.b) edges.push('B');
+    if(p.edges.l) edges.push('L');
+    if(p.edges.r) edges.push('R');
+    var edgeStr = edges.join('/');
+    html += '<div class="item-card">'
+      + '<div class="color-dot" style="background:' + p.color + '"></div>'
+      + '<div class="info">'
+      + '<strong>' + p.name + '</strong>'
+      + '<span>' + p.w + 'x' + p.h + ' мм, ' + p.qty + ' шт, ' + (sh ? sh.material : '—') + '</span>'
+      + (edgeStr ? '<span style="color:#f1c40f;font-size:.65rem;display:block">Кромка: ' + edgeStr + '</span>' : '')
+      + '</div>'
+      + '<div class="actions">'
+      + '<button class="btn btn-ghost btn-sm" onclick="editPart(' + p.id + ')">Ред.</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="removePart(' + p.id + ')">X</button>'
+      + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+/* ═══════════════════════════════════════════
    CSV
-══════════════════════════════════════════════════ */
-function importPartsCSV(){ openModal('csvModal') }
-function closeCSVModal(){ closeModal('csvModal') }
+═══════════════════════════════════════════ */
+function importPartsCSV(){ openModal('csvModal'); }
 
 function doImportCSV(){
-  const lines = $('csvText').value.trim().split('\n');
-  let added=0;
-  for(const line of lines){
-    const [name,w,h,qty,mat] = line.split(',').map(x=>x?.trim());
-    if(!name||!w||!h) continue;
-    const sh = state.sheets.find(s=>s.material===mat)||state.sheets[0];
-    if(!sh){alert('Сначала добавьте лист материала');return}
+  var lines = gid('csvText').value.split('\n');
+  var added = 0;
+  for(var i=0;i<lines.length;i++){
+    var line = lines[i].trim();
+    if(!line) continue;
+    var parts = line.split(',');
+    var name = parts[0] ? parts[0].trim() : '';
+    var w    = parts[1] ? parseFloat(parts[1].trim()) : 0;
+    var h    = parts[2] ? parseFloat(parts[2].trim()) : 0;
+    var qty  = parts[3] ? parseInt(parts[3].trim()) : 1;
+    var mat  = parts[4] ? parts[4].trim() : '';
+    if(!name || !w || !h) continue;
+    var sh = null;
+    for(var j=0;j<state.sheets.length;j++){
+      if(state.sheets[j].material === mat){ sh = state.sheets[j]; break; }
+    }
+    if(!sh && state.sheets.length) sh = state.sheets[0];
+    if(!sh){ alert('Сначала добавьте лист материала'); return; }
     state.parts.push({
-      id:uid(), name, sheetId:sh.id,
-      w:parseFloat(w)||0, h:parseFloat(h)||0, qty:parseInt(qty)||1, rot:0,
-      edges:{t:false,b:false,l:false,r:false}, color:'#2e7d32'
+      id: uid(), name: name, sheetId: sh.id,
+      w: w, h: h, qty: qty||1, rot: 0,
+      edges: {t:false,b:false,l:false,r:false}, color: '#2e7d32'
     });
     added++;
   }
   renderPartList(); updateStats(); closeModal('csvModal');
-  alert(`Импортировано ${added} деталей`);
+  alert('Импортировано ' + added + ' деталей');
 }
 
 function exportPartsCSV(){
-  const rows = ['Название,Ширина,Длина,Количество,Материал'];
-  state.parts.forEach(p=>{
-    const sh = state.sheets.find(s=>s.id===p.sheetId);
-    rows.push(`${p.name},${p.w},${p.h},${p.qty},${sh?.material||''}`);
-  });
-  const blob = new Blob([rows.join('\n')],{type:'text/csv'});
-  const a = document.createElement('a');
-  a.href=URL.createObjectURL(blob); a.download='detali.csv'; a.click();
+  var rows = ['Название,Ширина,Длина,Количество,Материал'];
+  for(var i=0;i<state.parts.length;i++){
+    var p = state.parts[i];
+    var sh = findById(state.sheets, p.sheetId);
+    rows.push(p.name + ',' + p.w + ',' + p.h + ',' + p.qty + ',' + (sh ? sh.material : ''));
+  }
+  var blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'detali.csv'; a.click();
 }
 
-function clearParts(){ if(confirm('Очистить все детали?')){ state.parts=[]; renderPartList(); updateStats() } }
+function clearParts(){
+  if(confirm('Очистить все детали?')){ state.parts = []; renderPartList(); updateStats(); }
+}
 
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    STATS
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function updateStats(){
-  let totalParts = state.parts.reduce((a,p)=>a+p.qty,0);
-  $('stat_sheets').textContent = state.sheets.reduce((a,s)=>a+s.qty,0);
-  $('stat_parts').textContent  = totalParts;
+  var totalSheets = 0, totalParts = 0;
+  for(var i=0;i<state.sheets.length;i++) totalSheets += state.sheets[i].qty;
+  for(var j=0;j<state.parts.length;j++)  totalParts  += state.parts[j].qty;
+  gid('stat_sheets').innerHTML = totalSheets;
+  gid('stat_parts').innerHTML  = totalParts;
   if(state.layouts.length){
-    let usedArea=0, totalArea=0;
-    state.layouts.forEach(l=>{
-      const sh = state.sheets.find(s=>s.id===l.sheetId);
-      if(!sh) return;
-      totalArea += sh.w*sh.h;
-      l.placements.forEach(pl=>{ usedArea += pl.w*pl.h });
-    });
-    const eff = totalArea>0?(usedArea/totalArea*100):0;
-    $('stat_eff').textContent   = eff.toFixed(1)+'%';
-    $('stat_waste').textContent = ((totalArea-usedArea)/1e6).toFixed(3);
+    var usedArea = 0, totalArea = 0;
+    for(var li=0;li<state.layouts.length;li++){
+      var l = state.layouts[li];
+      var sh = findById(state.sheets, l.sheetId);
+      if(!sh) continue;
+      totalArea += sh.w * sh.h;
+      for(var pi=0;pi<l.placements.length;pi++) usedArea += l.placements[pi].w * l.placements[pi].h;
+    }
+    var eff = totalArea > 0 ? (usedArea / totalArea * 100) : 0;
+    gid('stat_eff').innerHTML   = eff.toFixed(1) + '%';
+    gid('stat_waste').innerHTML = ((totalArea - usedArea) / 1e6).toFixed(3);
   } else {
-    $('stat_eff').textContent  = '—';
-    $('stat_waste').textContent= '—';
+    gid('stat_eff').innerHTML   = '—';
+    gid('stat_waste').innerHTML = '—';
   }
 }
 
-/* ══════════════════════════════════════════════════
-   OPTIMIZER  (MaxRects / Guillotine)
-══════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   OPTIMIZER
+═══════════════════════════════════════════ */
 function optimize(){
-  if(!state.sheets.length){alert('Добавьте листы материала');return}
-  if(!state.parts.length) {alert('Добавьте детали для раскроя');return}
+  if(!state.sheets.length){ alert('Добавьте листы материала'); return; }
+  if(!state.parts.length) { alert('Добавьте детали для раскроя'); return; }
 
-  const kerf   = int('saw_kerf');
-  const margin = int('sheet_margin');
-  const algo   = $('algo_sel').value;
-  const sort   = $('sort_sel').value;
+  var kerf   = int('saw_kerf');
+  var margin = int('sheet_margin');
+  var algo   = gid('algo_sel').value;
+  var sort   = gid('sort_sel').value;
 
-  // Expand parts by qty
-  let items = [];
-  state.parts.forEach(p=>{
-    for(let i=0;i<p.qty;i++) items.push({...p, _idx:i, _key:`${p.id}_${i}`});
+  /* Expand parts by qty */
+  var items = [];
+  for(var pi=0;pi<state.parts.length;pi++){
+    var p = state.parts[pi];
+    for(var qi=0;qi<p.qty;qi++){
+      items.push({
+        id: p.id, name: p.name, sheetId: p.sheetId,
+        w: p.w, h: p.h, rot: p.rot,
+        edges: p.edges, color: p.color
+      });
+    }
+  }
+
+  /* Sort */
+  items.sort(function(a,b){
+    if(sort === 'area_desc')   return b.w*b.h - a.w*a.h;
+    if(sort === 'area_asc')    return a.w*a.h - b.w*b.h;
+    if(sort === 'width_desc')  return b.w - a.w;
+    if(sort === 'height_desc') return b.h - a.h;
+    return b.w*b.h - a.w*a.h;
   });
 
-  // Sort
-  const sortFn = {
-    area_desc:(a,b)=>b.w*b.h - a.w*a.h,
-    area_asc: (a,b)=>a.w*a.h - b.w*b.h,
-    width_desc:(a,b)=>b.w-a.w,
-    height_desc:(a,b)=>b.h-a.h,
-  }[sort]||(a,b)=>b.w*b.h-a.w*a.h;
-  items.sort(sortFn);
-
-  // Group by sheetId
-  const groups = {};
-  items.forEach(it=>{
-    if(!groups[it.sheetId]) groups[it.sheetId]=[];
+  /* Group by sheetId */
+  var groups = {};
+  for(var ii=0;ii<items.length;ii++){
+    var it = items[ii];
+    if(!groups[it.sheetId]) groups[it.sheetId] = [];
     groups[it.sheetId].push(it);
-  });
+  }
 
   state.layouts = [];
-  let allPlaced = true;
+  var allPlaced = true;
 
-  for(const sheetId in groups){
-    const sh = state.sheets.find(s=>s.id==sheetId);
+  for(var sheetId in groups){
+    var sh = findById(state.sheets, parseInt(sheetId));
     if(!sh) continue;
-    const shItems = groups[sheetId];
-    const shW = sh.w - margin*2;
-    const shH = sh.h - margin*2;
-
-    // Pack onto multiple sheet instances
-    let remaining = [...shItems];
-    let sheetIdx  = 0;
+    var shItems    = groups[sheetId];
+    var shW        = sh.w - margin * 2;
+    var shH        = sh.h - margin * 2;
+    var remaining  = shItems.slice();
+    var sheetIdx   = 0;
 
     while(remaining.length > 0 && sheetIdx < sh.qty){
-      let placements;
-      if(algo==='maxrect'){
-        placements = packMaxRects(shW, shH, remaining, kerf, sh.rot||0);
+      var result;
+      if(algo === 'maxrect'){
+        result = packMaxRects(shW, shH, remaining, kerf);
       } else {
-        placements = packGuillotine(shW, shH, remaining, kerf);
+        result = packGuillotine(shW, shH, remaining, kerf);
       }
-      if(placements.placed.length===0) { allPlaced=false; break; }
+      if(result.placed.length === 0){ allPlaced = false; break; }
 
-      state.layouts.push({
-        sheetIdx, sheetId: sh.id, sheetW:sh.w, sheetH:sh.h, margin,
-        placements: placements.placed.map(pl=>({
-          ...pl, x:pl.x+margin, y:pl.y+margin,
+      var placements = [];
+      for(var rpi=0;rpi<result.placed.length;rpi++){
+        var pl = result.placed[rpi];
+        placements.push({
+          x: pl.x + margin, y: pl.y + margin,
+          w: pl.w, h: pl.h, rotated: pl.rotated,
           partId: pl.item.id, name: pl.item.name,
-          color: pl.item.color, edges: pl.item.edges,
-        })),
+          color: pl.item.color, edges: pl.item.edges
+        });
+      }
+      state.layouts.push({
+        sheetIdx: sheetIdx, sheetId: sh.id,
+        sheetW: sh.w, sheetH: sh.h, margin: margin,
+        placements: placements
       });
-      remaining = placements.unplaced;
+      remaining = result.unplaced;
       sheetIdx++;
     }
-    if(remaining.length>0) allPlaced=false;
+    if(remaining.length > 0) allPlaced = false;
   }
 
-  // Update progress bars per sheet
-  state.sheets.forEach(sh=>{
-    const shLayouts = state.layouts.filter(l=>l.sheetId===sh.id);
-    let used=0;
-    shLayouts.forEach(l=>l.placements.forEach(pl=>used+=pl.w*pl.h));
-    const total = sh.w*sh.h*sh.qty;
-    const pct   = total>0?Math.min(100,used/total*100):0;
-    const bar   = $('prog_'+sh.id);
-    if(bar){ bar.style.width=pct+'%'; bar.style.background=pct>80?'var(--green)':pct>50?'var(--yellow)':'var(--red)'}
-  });
+  /* Update progress bars */
+  for(var si=0;si<state.sheets.length;si++){
+    var s2 = state.sheets[si];
+    var usedA = 0;
+    for(var li2=0;li2<state.layouts.length;li2++){
+      if(state.layouts[li2].sheetId !== s2.id) continue;
+      for(var pli=0;pli<state.layouts[li2].placements.length;pli++){
+        usedA += state.layouts[li2].placements[pli].w * state.layouts[li2].placements[pli].h;
+      }
+    }
+    var total2 = s2.w * s2.h * s2.qty;
+    var pct = total2 > 0 ? Math.min(100, usedA / total2 * 100) : 0;
+    var bar = gid('prog_' + s2.id);
+    if(bar){
+      bar.style.width = pct + '%';
+      bar.style.background = pct > 80 ? '#2ecc71' : pct > 50 ? '#f1c40f' : '#e74c3c';
+    }
+  }
 
   state.currentSheet = 0;
   updateStats();
   render();
   renderCutList();
   updateCostBlock();
-  $('optStatus').textContent = allPlaced
-    ? `✅ Все ${items.length} деталей размещены на ${state.layouts.length} листах`
-    : `⚠️ Часть деталей не помещается — увеличьте количество листов`;
+  var msg = allPlaced
+    ? 'Все ' + items.length + ' деталей размещены на ' + state.layouts.length + ' листах'
+    : 'Часть деталей не помещается — увеличьте количество листов';
+  gid('optStatus').innerHTML = msg;
   sideTabByIdx(2);
 }
 
-/* ────── MaxRects Algorithm ────── */
-function packMaxRects(W, H, items, kerf, canRotate){
-  let freeRects = [{x:0,y:0,w:W,h:H}];
-  const placed  = [];
-  const unplaced = [];
+/* ─── MaxRects ─── */
+function packMaxRects(W, H, items, kerf){
+  var freeRects = [{x:0, y:0, w:W, h:H}];
+  var placed = [], unplaced = [];
 
-  for(const item of items){
-    let best=null, bestScore=Infinity, bestFree=-1, bestRotated=false;
+  for(var ii=0;ii<items.length;ii++){
+    var item = items[ii];
+    var best = null, bestScore = Infinity, bestRotated = false;
 
-    for(let fi=0;fi<freeRects.length;fi++){
-      const fr = freeRects[fi];
-      // Normal
-      if(item.w+kerf<=fr.w && item.h+kerf<=fr.h){
-        const score = fr.w*fr.h - item.w*item.h;
-        if(score<bestScore){bestScore=score;best=fr;bestFree=fi;bestRotated=false}
+    for(var fi=0;fi<freeRects.length;fi++){
+      var fr = freeRects[fi];
+      if(item.w + kerf <= fr.w && item.h + kerf <= fr.h){
+        var score = fr.w * fr.h - item.w * item.h;
+        if(score < bestScore){ bestScore=score; best=fr; bestRotated=false; }
       }
-      // Rotated (if allowed)
-      if(item.rot!==1 && item.h+kerf<=fr.w && item.w+kerf<=fr.h){
-        const score = fr.w*fr.h - item.h*item.w;
-        if(score<bestScore){bestScore=score;best=fr;bestFree=fi;bestRotated=true}
+      if(item.rot !== 1 && item.h + kerf <= fr.w && item.w + kerf <= fr.h){
+        var score2 = fr.w * fr.h - item.h * item.w;
+        if(score2 < bestScore){ bestScore=score2; best=fr; bestRotated=true; }
       }
     }
 
     if(!best){ unplaced.push(item); continue; }
 
-    const pw = bestRotated ? item.h : item.w;
-    const ph = bestRotated ? item.w : item.h;
-    placed.push({x:best.x,y:best.y,w:pw,h:ph,rotated:bestRotated,item});
+    var pw = bestRotated ? item.h : item.w;
+    var ph = bestRotated ? item.w : item.h;
+    placed.push({x:best.x, y:best.y, w:pw, h:ph, rotated:bestRotated, item:item});
 
-    // Split remaining free rects
-    const newRects = [];
-    for(const fr of freeRects){
-      if(!rectsOverlap(fr,{x:best.x,y:best.y,w:pw+kerf,h:ph+kerf})){
-        newRects.push(fr); continue;
-      }
-      if(best.x > fr.x)          newRects.push({x:fr.x, y:fr.y, w:best.x-fr.x, h:fr.h});
-      if(best.x+pw+kerf < fr.x+fr.w) newRects.push({x:best.x+pw+kerf,y:fr.y,w:fr.x+fr.w-(best.x+pw+kerf),h:fr.h});
-      if(best.y > fr.y)          newRects.push({x:fr.x, y:fr.y, w:fr.w, h:best.y-fr.y});
-      if(best.y+ph+kerf < fr.y+fr.h) newRects.push({x:fr.x,y:best.y+ph+kerf,w:fr.w,h:fr.y+fr.h-(best.y+ph+kerf)});
+    var newRects = [];
+    for(var ri=0;ri<freeRects.length;ri++){
+      var fr2 = freeRects[ri];
+      var placed_rect = {x:best.x, y:best.y, w:pw+kerf, h:ph+kerf};
+      if(!rectsOverlap(fr2, placed_rect)){ newRects.push(fr2); continue; }
+      if(best.x > fr2.x)                 newRects.push({x:fr2.x, y:fr2.y, w:best.x-fr2.x, h:fr2.h});
+      if(best.x+pw+kerf < fr2.x+fr2.w)  newRects.push({x:best.x+pw+kerf, y:fr2.y, w:fr2.x+fr2.w-(best.x+pw+kerf), h:fr2.h});
+      if(best.y > fr2.y)                 newRects.push({x:fr2.x, y:fr2.y, w:fr2.w, h:best.y-fr2.y});
+      if(best.y+ph+kerf < fr2.y+fr2.h)  newRects.push({x:fr2.x, y:best.y+ph+kerf, w:fr2.w, h:fr2.y+fr2.h-(best.y+ph+kerf)});
     }
-    // Remove contained rects
-    freeRects = newRects.filter(r=> !newRects.some(r2=> r2!==r && containsRect(r2,r)));
+    /* Remove fully contained rects */
+    var filtered = [];
+    for(var ni=0;ni<newRects.length;ni++){
+      var contained = false;
+      for(var nj=0;nj<newRects.length;nj++){
+        if(ni !== nj && containsRect(newRects[nj], newRects[ni])){ contained=true; break; }
+      }
+      if(!contained) filtered.push(newRects[ni]);
+    }
+    freeRects = filtered;
   }
-  return {placed, unplaced};
+  return {placed:placed, unplaced:unplaced};
 }
 
-function rectsOverlap(a,b){
-  return !(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y);
+function rectsOverlap(a, b){
+  return !(a.x+a.w <= b.x || b.x+b.w <= a.x || a.y+a.h <= b.y || b.y+b.h <= a.y);
 }
-function containsRect(a,b){
-  return a.x<=b.x && a.y<=b.y && a.x+a.w>=b.x+b.w && a.y+a.h>=b.y+b.h;
+function containsRect(a, b){
+  return a.x <= b.x && a.y <= b.y && a.x+a.w >= b.x+b.w && a.y+a.h >= b.y+b.h;
 }
 
-/* ────── Guillotine Algorithm ────── */
+/* ─── Guillotine ─── */
 function packGuillotine(W, H, items, kerf){
-  let spaces=[{x:0,y:0,w:W,h:H}];
-  const placed=[], unplaced=[];
+  var spaces = [{x:0, y:0, w:W, h:H}];
+  var placed = [], unplaced = [];
 
-  for(const item of items){
-    let found=false;
-    for(let i=0;i<spaces.length;i++){
-      const sp=spaces[i];
-      // Try normal orientation
-      const candidates=[];
-      if(item.w<=sp.w && item.h<=sp.h) candidates.push({pw:item.w,ph:item.h,rot:false});
-      if(item.rot!==1 && item.h<=sp.w && item.w<=sp.h && (item.w!==item.h)) candidates.push({pw:item.h,ph:item.w,rot:true});
-      if(!candidates.length) continue;
-      const {pw,ph,rot}=candidates[0];
-      placed.push({x:sp.x, y:sp.y, w:pw, h:ph, rotated:rot, item});
-      const newSpaces=[];
-      // right remainder
+  for(var ii=0;ii<items.length;ii++){
+    var item = items[ii];
+    var found = false;
+    for(var si=0;si<spaces.length;si++){
+      var sp = spaces[si];
+      var pw, ph, rot;
+      if(item.w <= sp.w && item.h <= sp.h){
+        pw=item.w; ph=item.h; rot=false;
+      } else if(item.rot !== 1 && item.h <= sp.w && item.w <= sp.h && item.w !== item.h){
+        pw=item.h; ph=item.w; rot=true;
+      } else { continue; }
+
+      placed.push({x:sp.x, y:sp.y, w:pw, h:ph, rotated:rot, item:item});
+      var newSpaces = [];
       if(sp.w - pw - kerf > 1) newSpaces.push({x:sp.x+pw+kerf, y:sp.y, w:sp.w-pw-kerf, h:ph});
-      // bottom remainder (full width)
       if(sp.h - ph - kerf > 1) newSpaces.push({x:sp.x, y:sp.y+ph+kerf, w:sp.w, h:sp.h-ph-kerf});
-      spaces.splice(i,1,...newSpaces);
-      found=true; break;
+      spaces.splice(si, 1);
+      for(var ni=0;ni<newSpaces.length;ni++) spaces.splice(si+ni, 0, newSpaces[ni]);
+      found = true; break;
     }
     if(!found) unplaced.push(item);
   }
-  return {placed,unplaced};
+  return {placed:placed, unplaced:unplaced};
 }
 
-function getCandidates(item, kerf){
-  const arr=[[item.w+kerf,item.h+kerf,false]];
-  if(item.rot!==1 && (item.w!==item.h))
-    arr.push([item.h+kerf,item.w+kerf,true]);
-  return arr;
-}
-
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    CUT LIST
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function renderCutList(){
-  const el = $('cutListWrap');
-  if(!state.layouts.length){ el.innerHTML='<p style="color:var(--muted);font-size:.75rem">Нажмите «Рассчитать раскрой»</p>'; return; }
-  let rows='';
-  state.layouts.forEach((l,i)=>{
-    const sh = state.sheets.find(s=>s.id===l.sheetId);
-    rows+=`<tr><td colspan="5" style="background:var(--card);font-weight:700;color:var(--accent);padding-top:8px">
-      Лист ${i+1}: ${sh?sh.material+' '+sh.decor:''} ${l.sheetW}×${l.sheetH}</td></tr>`;
-    l.placements.forEach((pl,j)=>{
-      const edges=[pl.edges?.t?'T':'',pl.edges?.b?'B':'',pl.edges?.l?'L':'',pl.edges?.r?'R':''].filter(Boolean).join('/');
-      rows+=`<tr>
-        <td>${j+1}</td>
-        <td>${pl.name}</td>
-        <td>${pl.w}×${pl.h}</td>
-        <td>${pl.rotated?'90°':'0°'}</td>
-        <td>${edges||'—'}</td>
-      </tr>`;
-    });
-  });
-  el.innerHTML=`<table class="cut-table">
-    <thead><tr><th>#</th><th>Деталь</th><th>Размер</th><th>Поворот</th><th>Кромка</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
+  var el = gid('cutListWrap');
+  if(!state.layouts.length){
+    el.innerHTML = '<p style="color:#7a95ae;font-size:.75rem">Нажмите «Рассчитать раскрой»</p>';
+    return;
+  }
+  var rows = '';
+  for(var li=0;li<state.layouts.length;li++){
+    var l = state.layouts[li];
+    var sh = findById(state.sheets, l.sheetId);
+    var shLabel = sh ? sh.material + ' ' + sh.decor : '';
+    rows += '<tr><td colspan="5" style="background:#1c2e40;font-weight:700;color:#00b4d8;padding-top:8px">'
+          + 'Лист ' + (li+1) + ': ' + shLabel + ' ' + l.sheetW + 'x' + l.sheetH + '</td></tr>';
+    for(var pi=0;pi<l.placements.length;pi++){
+      var pl = l.placements[pi];
+      var edges = [];
+      if(pl.edges && pl.edges.t) edges.push('T');
+      if(pl.edges && pl.edges.b) edges.push('B');
+      if(pl.edges && pl.edges.l) edges.push('L');
+      if(pl.edges && pl.edges.r) edges.push('R');
+      rows += '<tr>'
+        + '<td>' + (pi+1) + '</td>'
+        + '<td>' + pl.name + '</td>'
+        + '<td>' + pl.w + 'x' + pl.h + '</td>'
+        + '<td>' + (pl.rotated ? '90°' : '0°') + '</td>'
+        + '<td>' + (edges.join('/')||'—') + '</td>'
+        + '</tr>';
+    }
+  }
+  el.innerHTML = '<table class="cut-table"><thead><tr>'
+    + '<th>#</th><th>Деталь</th><th>Размер</th><th>Поворот</th><th>Кромка</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
-/* ══════════════════════════════════════════════════
-   CANVAS RENDER
-══════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   CANVAS
+═══════════════════════════════════════════ */
 function render(){
-  const canvas = $('mainCanvas');
-  const ctx    = canvas.getContext('2d');
-  const showLabels = $('chk_labels').checked;
-  const showDims   = $('chk_dims').checked;
-  const showGrid   = $('chk_grid').checked;
-  const z = state.zoomLevel;
+  var canvas = gid('mainCanvas');
+  var ctx = canvas.getContext('2d');
+  var showLabels = gid('chk_labels').checked;
+  var showDims   = gid('chk_dims').checked;
+  var showGrid   = gid('chk_grid').checked;
+  var z = state.zoomLevel;
 
   if(!state.layouts.length){
-    canvas.width=800; canvas.height=600;
-    ctx.fillStyle='#131f2c';
-    ctx.fillRect(0,0,800,600);
-    ctx.fillStyle='#3a5570';
-    ctx.font='16px Segoe UI';
-    ctx.textAlign='center';
-    ctx.fillText('Нажмите «Рассчитать раскрой» для отображения схемы',400,300);
-    $('sheetNavLbl').textContent='Лист 0/0';
+    canvas.width = 800; canvas.height = 500;
+    ctx.fillStyle = '#131f2c';
+    ctx.fillRect(0,0,800,500);
+    ctx.fillStyle = '#3a5570';
+    ctx.font = '15px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Нажмите «Рассчитать раскрой» для отображения схемы', 400, 250);
+    gid('sheetNavLbl').innerHTML = 'Лист 0/0';
     return;
   }
 
-  const l = state.layouts[state.currentSheet];
-  if(!l){ state.currentSheet=0; return; }
-  $('sheetNavLbl').textContent=`Лист ${state.currentSheet+1}/${state.layouts.length}`;
+  if(state.currentSheet >= state.layouts.length) state.currentSheet = 0;
+  var l = state.layouts[state.currentSheet];
+  gid('sheetNavLbl').innerHTML = 'Лист ' + (state.currentSheet+1) + '/' + state.layouts.length;
 
-  const SCALE = z * 0.18; // 1mm = SCALE px
-  const W = Math.round(l.sheetW*SCALE)+40;
-  const H = Math.round(l.sheetH*SCALE)+40;
+  var SCALE = z * 0.18;
+  var W = Math.round(l.sheetW * SCALE) + 40;
+  var H = Math.round(l.sheetH * SCALE) + 40;
   canvas.width  = W;
   canvas.height = H;
 
-  // Background
-  ctx.fillStyle='#0d1820';
-  ctx.fillRect(0,0,W,H);
+  var ox = 20, oy = 20;
+  var sw = l.sheetW * SCALE;
+  var sh = l.sheetH * SCALE;
 
-  // Sheet background
-  const ox=20, oy=20;
-  const sw = l.sheetW*SCALE, sh = l.sheetH*SCALE;
-  ctx.fillStyle='#1a2e40';
-  ctx.fillRect(ox,oy,sw,sh);
-  ctx.strokeStyle='#3a5570';
-  ctx.lineWidth=1.5;
-  ctx.strokeRect(ox,oy,sw,sh);
+  ctx.fillStyle = '#0d1820';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1a2e40';
+  ctx.fillRect(ox, oy, sw, sh);
+  ctx.strokeStyle = '#3a5570';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(ox, oy, sw, sh);
 
-  // Grid
   if(showGrid){
-    ctx.strokeStyle='rgba(255,255,255,.04)';
-    ctx.lineWidth=0.5;
-    const step=100*SCALE;
-    for(let x=step;x<sw;x+=step){ ctx.beginPath();ctx.moveTo(ox+x,oy);ctx.lineTo(ox+x,oy+sh);ctx.stroke() }
-    for(let y=step;y<sh;y+=step){ ctx.beginPath();ctx.moveTo(ox,oy+y);ctx.lineTo(ox+sw,oy+y);ctx.stroke() }
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 0.5;
+    var step = 100 * SCALE;
+    for(var gx=step; gx<sw; gx+=step){
+      ctx.beginPath(); ctx.moveTo(ox+gx,oy); ctx.lineTo(ox+gx,oy+sh); ctx.stroke();
+    }
+    for(var gy=step; gy<sh; gy+=step){
+      ctx.beginPath(); ctx.moveTo(ox,oy+gy); ctx.lineTo(ox+sw,oy+gy); ctx.stroke();
+    }
   }
 
-  // Margin lines
-  if(l.margin>0){
-    ctx.strokeStyle='rgba(255,200,0,.25)';
-    ctx.lineWidth=1; ctx.setLineDash([4,4]);
-    const m=l.margin*SCALE;
-    ctx.strokeRect(ox+m,oy+m,sw-2*m,sh-2*m);
+  if(l.margin > 0){
+    ctx.strokeStyle = 'rgba(255,200,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4,4]);
+    var m = l.margin * SCALE;
+    ctx.strokeRect(ox+m, oy+m, sw-2*m, sh-2*m);
     ctx.setLineDash([]);
   }
 
-  // Placements
-  l.placements.forEach((pl,i)=>{
-    const px = ox + pl.x*SCALE;
-    const py = oy + pl.y*SCALE;
-    const pw = pl.w*SCALE;
-    const ph = pl.h*SCALE;
+  for(var pi=0;pi<l.placements.length;pi++){
+    var pl = l.placements[pi];
+    var px = ox + pl.x * SCALE;
+    var py = oy + pl.y * SCALE;
+    var pw = pl.w * SCALE;
+    var ph = pl.h * SCALE;
 
-    // Fill
-    ctx.fillStyle = hexAlpha(pl.color, 0.75);
-    ctx.fillRect(px,py,pw,ph);
+    ctx.fillStyle   = hexAlpha(pl.color, 0.75);
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = lighten(pl.color, 40);
+    ctx.lineWidth   = 1.2;
+    ctx.strokeRect(px+0.5, py+0.5, pw-1, ph-1);
 
-    // Border
-    ctx.strokeStyle= lighten(pl.color, 40);
-    ctx.lineWidth=1.2;
-    ctx.strokeRect(px+0.5,py+0.5,pw-1,ph-1);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f1c40f';
+    if(pl.edges && pl.edges.t){ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px+pw,py); ctx.stroke(); }
+    if(pl.edges && pl.edges.b){ ctx.beginPath(); ctx.moveTo(px,py+ph); ctx.lineTo(px+pw,py+ph); ctx.stroke(); }
+    if(pl.edges && pl.edges.l){ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,py+ph); ctx.stroke(); }
+    if(pl.edges && pl.edges.r){ ctx.beginPath(); ctx.moveTo(px+pw,py); ctx.lineTo(px+pw,py+ph); ctx.stroke(); }
+    ctx.lineWidth = 1;
 
-    // Edge banding
-    ctx.lineWidth=3;
-    ctx.strokeStyle='#f1c40f';
-    if(pl.edges?.t){ ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+pw,py);ctx.stroke() }
-    if(pl.edges?.b){ ctx.beginPath();ctx.moveTo(px,py+ph);ctx.lineTo(px+pw,py+ph);ctx.stroke() }
-    if(pl.edges?.l){ ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+ph);ctx.stroke() }
-    if(pl.edges?.r){ ctx.beginPath();ctx.moveTo(px+pw,py);ctx.lineTo(px+pw,py+ph);ctx.stroke() }
-    ctx.lineWidth=1;
-
-    // Rotation indicator
-    if(pl.rotated){
-      ctx.fillStyle='rgba(255,255,255,.25)';
-      ctx.font=`${Math.min(10,pw*.25)}px Arial`;
-      ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText('↺',px+pw-8,py+8);
-    }
-
-    // Label
-    if(showLabels && pw>20 && ph>14){
+    if(showLabels && pw > 20 && ph > 14){
+      var fontSize = Math.min(11, pw * 0.13, ph * 0.18);
       ctx.save();
-      const fontSize=Math.min(11,pw*.13,ph*.18);
-      ctx.font=`600 ${fontSize}px Segoe UI`;
-      ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillStyle='rgba(255,255,255,.9)';
-      ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=3;
-      // Clip to part rect
-      ctx.beginPath(); ctx.rect(px+2,py+2,pw-4,ph-4); ctx.clip();
-      ctx.fillText(pl.name,px+pw/2,py+ph/2-(showDims?fontSize*.6:0));
-      ctx.shadowBlur=0;
-
+      ctx.beginPath(); ctx.rect(px+2, py+2, pw-4, ph-4); ctx.clip();
+      ctx.font = 'bold ' + fontSize + 'px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur  = 3;
+      var labelY = showDims ? (py + ph/2 - fontSize*0.5) : (py + ph/2);
+      ctx.fillText(pl.name, px+pw/2, labelY);
       if(showDims){
-        ctx.font=`${Math.max(7,fontSize*.8)}px Segoe UI`;
-        ctx.fillStyle='rgba(255,255,255,.6)';
-        ctx.fillText(`${pl.w}×${pl.h}`,px+pw/2,py+ph/2+fontSize*.8);
+        ctx.font = 'bold ' + Math.max(7, fontSize*0.8) + 'px Arial';
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.shadowBlur = 0;
+        ctx.fillText(pl.w + 'x' + pl.h, px+pw/2, py+ph/2+fontSize*0.9);
       }
       ctx.restore();
     }
-  });
+  }
 
-  // Sheet dimensions
-  ctx.fillStyle='var(--muted)';
-  ctx.font='10px Segoe UI';
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillStyle='#7a95ae';
-  // width label
-  ctx.fillText(`${l.sheetW} мм`,ox+sw/2,oy-8);
-  // height label
+  ctx.fillStyle = '#7a95ae';
+  ctx.font = '10px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(l.sheetW + ' мм', ox+sw/2, oy-8);
   ctx.save();
-  ctx.translate(ox-10,oy+sh/2);
+  ctx.translate(ox-10, oy+sh/2);
   ctx.rotate(-Math.PI/2);
-  ctx.fillText(`${l.sheetH} мм`,0,0);
+  ctx.fillText(l.sheetH + ' мм', 0, 0);
   ctx.restore();
 }
 
-function hexAlpha(hex,a){
-  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
-  return `rgba(${r},${g},${b},${a})`;
+function hexAlpha(hex, a){
+  var r=parseInt(hex.slice(1,3),16);
+  var g=parseInt(hex.slice(3,5),16);
+  var b=parseInt(hex.slice(5,7),16);
+  return 'rgba('+r+','+g+','+b+','+a+')';
 }
-function lighten(hex,amt){
-  let r=parseInt(hex.slice(1,3),16)+amt;
-  let g=parseInt(hex.slice(3,5),16)+amt;
-  let b=parseInt(hex.slice(5,7),16)+amt;
-  return `rgb(${Math.min(255,r)},${Math.min(255,g)},${Math.min(255,b)})`;
+function lighten(hex, amt){
+  var r = Math.min(255, parseInt(hex.slice(1,3),16)+amt);
+  var g = Math.min(255, parseInt(hex.slice(3,5),16)+amt);
+  var b = Math.min(255, parseInt(hex.slice(5,7),16)+amt);
+  return 'rgb('+r+','+g+','+b+')';
 }
 
-/* ══════════════════════════════════════════════════
-   ZOOM / NAVIGATION
-══════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   ZOOM / NAV
+═══════════════════════════════════════════ */
 function zoom(delta){
-  if(delta===0){ state.zoomLevel=1 }
-  else { state.zoomLevel = Math.max(0.2, Math.min(4, state.zoomLevel+delta)) }
-  $('zoomLbl').textContent = Math.round(state.zoomLevel*100)+'%';
+  if(delta === 0){ state.zoomLevel = 1; }
+  else { state.zoomLevel = Math.max(0.2, Math.min(4, state.zoomLevel + delta)); }
+  gid('zoomLbl').innerHTML = Math.round(state.zoomLevel*100) + '%';
   render();
 }
-function prevSheet(){ if(state.currentSheet>0){ state.currentSheet--; render() } }
-function nextSheet(){ if(state.currentSheet<state.layouts.length-1){ state.currentSheet++; render() } }
+function prevSheet(){ if(state.currentSheet > 0){ state.currentSheet--; render(); } }
+function nextSheet(){ if(state.currentSheet < state.layouts.length-1){ state.currentSheet++; render(); } }
 
-/* ══════════════════════════════════════════════════
-   TABS
-══════════════════════════════════════════════════ */
-function sideTab(i, el){
-  document.querySelectorAll('.sidebar .tab').forEach(t=>t.classList.remove('active'));
-  document.querySelectorAll('.sidebar .tab-content').forEach(t=>t.classList.remove('active'));
-  el.classList.add('active');
-  $('st'+i).classList.add('active');
-}
-function sideTabByIdx(i){
-  const tabs = document.querySelectorAll('.sidebar .tab');
-  if(tabs[i]) sideTab(i, tabs[i]);
-}
-
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    COST
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function updateCostBlock(){
-  if(!state.layouts.length){ $('costBlock').innerHTML=''; return }
-  let total=0;
-  const usedSheets={};
-  state.layouts.forEach(l=>{ usedSheets[l.sheetId]=(usedSheets[l.sheetId]||0)+1 });
-  let html='';
-  for(const [sid,cnt] of Object.entries(usedSheets)){
-    const sh=state.sheets.find(s=>s.id==sid);
-    if(!sh) continue;
-    const cost=sh.price*cnt;
-    total+=cost;
-    html+=`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">
-      <span>${sh.material} ${sh.decor} ×${cnt}</span>
-      <span style="color:var(--green)">${cost} ₽</span>
-    </div>`;
+  if(!state.layouts.length){ gid('costBlock').innerHTML=''; return; }
+  var usedSheets = {};
+  for(var i=0;i<state.layouts.length;i++){
+    var sid = state.layouts[i].sheetId;
+    usedSheets[sid] = (usedSheets[sid]||0) + 1;
   }
-  html+=`<div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700">
-    <span>Итого материал:</span>
-    <span style="color:var(--accent)">${total} ₽</span>
-  </div>`;
-  $('costBlock').innerHTML=html;
+  var total = 0, html = '';
+  for(var k in usedSheets){
+    var sh = findById(state.sheets, parseInt(k));
+    if(!sh) continue;
+    var cnt  = usedSheets[k];
+    var cost = sh.price * cnt;
+    total += cost;
+    html += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #2a3f55">'
+          + '<span>' + sh.material + ' ' + sh.decor + ' x' + cnt + '</span>'
+          + '<span style="color:#2ecc71">' + cost + ' руб.</span></div>';
+  }
+  html += '<div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700">'
+        + '<span>Итого материал:</span>'
+        + '<span style="color:#00b4d8">' + total + ' руб.</span></div>';
+  gid('costBlock').innerHTML = html;
 }
 
-/* ══════════════════════════════════════════════════
-   PROJECT SAVE/LOAD
-══════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   PROJECT SAVE / LOAD
+═══════════════════════════════════════════ */
 function saveProject(){
-  const data = {
-    name: $('proj_name').value,
-    client: $('proj_client').value,
+  var data = {
+    name:   gid('proj_name').value,
+    client: gid('proj_client').value,
     sheets: state.sheets,
     parts:  state.parts,
-    nextId,
-    kerf:   $('saw_kerf').value,
-    margin: $('sheet_margin').value,
+    nextId: nextId,
+    kerf:   gid('saw_kerf').value,
+    margin: gid('sheet_margin').value
   };
   localStorage.setItem('raskreoy_project', JSON.stringify(data));
-  alert('✅ Проект сохранён в браузере');
+  alert('Проект сохранён в браузере');
 }
 
 function loadProject(){
-  const raw = localStorage.getItem('raskreoy_project');
-  if(!raw){ alert('Нет сохранённых проектов'); return }
-  const data = JSON.parse(raw);
-  $('proj_name').value   = data.name||'';
-  $('proj_client').value = data.client||'';
-  $('saw_kerf').value    = data.kerf||4;
-  $('sheet_margin').value= data.margin||0;
-  state.sheets  = data.sheets||[];
-  state.parts   = data.parts||[];
-  nextId = data.nextId||1;
+  var raw = localStorage.getItem('raskreoy_project');
+  if(!raw){ alert('Нет сохранённых проектов'); return; }
+  var data = JSON.parse(raw);
+  gid('proj_name').value    = data.name   || '';
+  gid('proj_client').value  = data.client || '';
+  gid('saw_kerf').value     = data.kerf   || 4;
+  gid('sheet_margin').value = data.margin || 0;
+  state.sheets  = data.sheets || [];
+  state.parts   = data.parts  || [];
+  nextId        = data.nextId || 1;
   state.layouts = [];
   renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats(); render();
-  alert('✅ Проект загружен');
+  alert('Проект загружен');
 }
 
 function newProject(){
   if(!confirm('Создать новый проект? Текущие данные будут потеряны.')) return;
-  state={sheets:[],parts:[],layouts:[],zoomLevel:1,currentSheet:0};
-  nextId=1;
+  state = {sheets:[], parts:[], layouts:[], zoomLevel:1, currentSheet:0};
+  nextId = 1;
   renderSheetList(); renderPartList(); updatePartSheetSelect(); updateStats(); render();
-  renderCutList(); $('costBlock').innerHTML=''; $('optStatus').textContent='';
+  renderCutList();
+  gid('costBlock').innerHTML = '';
+  gid('optStatus').innerHTML = '';
 }
 
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    PRINT
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 function printCutList(){
-  const name = $('proj_name').value;
-  const client = $('proj_client').value;
-  let html=`<h2 style="margin-bottom:8px">${name}</h2>`;
-  if(client) html+=`<p>Заказчик: ${client}</p>`;
-  html+=`<p>Дата: ${new Date().toLocaleDateString('ru-RU')}</p><hr/>`;
-  html+=`<h3>Листы материала</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">
-    <tr><th>Материал</th><th>Декор</th><th>Размер</th><th>Кол-во</th><th>Цена</th></tr>`;
-  state.sheets.forEach(s=>{
-    html+=`<tr><td>${s.material}</td><td>${s.decor}</td><td>${s.w}×${s.h}</td><td>${s.qty}</td><td>${s.price}₽</td></tr>`;
-  });
-  html+=`</table><br/><h3>Детали</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">
-    <tr><th>Название</th><th>Ш×Д</th><th>Кол-во</th><th>Материал</th><th>Кромка</th></tr>`;
-  state.parts.forEach(p=>{
-    const sh=state.sheets.find(s=>s.id===p.sheetId);
-    const e=[p.edges.t?'T':'',p.edges.b?'B':'',p.edges.l?'L':'',p.edges.r?'R':''].filter(Boolean).join('/');
-    html+=`<tr><td>${p.name}</td><td>${p.w}×${p.h}</td><td>${p.qty}</td><td>${sh?.material||''}</td><td>${e||'—'}</td></tr>`;
-  });
-  html+=`</table>`;
-  if(state.layouts.length){
-    html+=`<br/><h3>Карта раскроя</h3>`;
-    state.layouts.forEach((l,i)=>{
-      const sh=state.sheets.find(s=>s.id===l.sheetId);
-      html+=`<h4>Лист ${i+1}: ${sh?sh.material+' '+sh.decor:''} ${l.sheetW}×${l.sheetH} мм</h4>
-      <table border="1" cellpadding="4" style="border-collapse:collapse;width:100%;margin-bottom:12px">
-      <tr><th>#</th><th>Деталь</th><th>Размер</th><th>Позиция X,Y</th><th>Поворот</th><th>Кромка</th></tr>`;
-      l.placements.forEach((pl,j)=>{
-        const e=[pl.edges?.t?'T':'',pl.edges?.b?'B':'',pl.edges?.l?'L':'',pl.edges?.r?'R':''].filter(Boolean).join('/');
-        html+=`<tr><td>${j+1}</td><td>${pl.name}</td><td>${pl.w}×${pl.h}</td>
-          <td>${pl.x},${pl.y}</td><td>${pl.rotated?'90°':'0°'}</td><td>${e||'—'}</td></tr>`;
-      });
-      html+=`</table>`;
-    });
+  var name   = gid('proj_name').value;
+  var client = gid('proj_client').value;
+  var now    = new Date();
+  var dateStr = now.getDate() + '.' + (now.getMonth()+1) + '.' + now.getFullYear();
+  var html = '<h2 style="margin-bottom:8px">' + name + '</h2>';
+  if(client) html += '<p>Заказчик: ' + client + '</p>';
+  html += '<p>Дата: ' + dateStr + '</p><hr/>';
+  html += '<h3>Листы материала</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">'
+        + '<tr><th>Материал</th><th>Декор</th><th>Размер</th><th>Кол-во</th><th>Цена</th></tr>';
+  for(var si=0;si<state.sheets.length;si++){
+    var s = state.sheets[si];
+    html += '<tr><td>'+s.material+'</td><td>'+s.decor+'</td><td>'+s.w+'x'+s.h+'</td><td>'+s.qty+'</td><td>'+s.price+' руб.</td></tr>';
   }
-  $('printPreview').innerHTML=html;
+  html += '</table><br/><h3>Детали</h3><table border="1" cellpadding="4" style="border-collapse:collapse;width:100%">'
+        + '<tr><th>Название</th><th>Ш x Д</th><th>Кол-во</th><th>Материал</th><th>Кромка</th></tr>';
+  for(var pi=0;pi<state.parts.length;pi++){
+    var p = state.parts[pi];
+    var sh = findById(state.sheets, p.sheetId);
+    var edges = [];
+    if(p.edges.t) edges.push('T');
+    if(p.edges.b) edges.push('B');
+    if(p.edges.l) edges.push('L');
+    if(p.edges.r) edges.push('R');
+    html += '<tr><td>'+p.name+'</td><td>'+p.w+'x'+p.h+'</td><td>'+p.qty+'</td><td>'+(sh?sh.material:'—')+'</td><td>'+(edges.join('/')||'—')+'</td></tr>';
+  }
+  html += '</table>';
+  if(state.layouts.length){
+    html += '<br/><h3>Карта раскроя</h3>';
+    for(var li=0;li<state.layouts.length;li++){
+      var l = state.layouts[li];
+      var sh2 = findById(state.sheets, l.sheetId);
+      html += '<h4>Лист '+(li+1)+': '+(sh2?sh2.material+' '+sh2.decor:'')+' '+l.sheetW+'x'+l.sheetH+' мм</h4>'
+            + '<table border="1" cellpadding="4" style="border-collapse:collapse;width:100%;margin-bottom:12px">'
+            + '<tr><th>#</th><th>Деталь</th><th>Размер</th><th>Позиция</th><th>Поворот</th><th>Кромка</th></tr>';
+      for(var pli=0;pli<l.placements.length;pli++){
+        var pl = l.placements[pli];
+        var pe = [];
+        if(pl.edges&&pl.edges.t) pe.push('T');
+        if(pl.edges&&pl.edges.b) pe.push('B');
+        if(pl.edges&&pl.edges.l) pe.push('L');
+        if(pl.edges&&pl.edges.r) pe.push('R');
+        html += '<tr><td>'+(pli+1)+'</td><td>'+pl.name+'</td><td>'+pl.w+'x'+pl.h+'</td>'
+              + '<td>'+pl.x+','+pl.y+'</td><td>'+(pl.rotated?'90°':'0°')+'</td><td>'+(pe.join('/')||'—')+'</td></tr>';
+      }
+      html += '</table>';
+    }
+  }
+  gid('printPreview').innerHTML = html;
   openModal('printModal');
 }
 
-/* ══════════════════════════════════════════════════
+/* ═══════════════════════════════════════════
    INIT
-══════════════════════════════════════════════════ */
+═══════════════════════════════════════════ */
 render();
 renderSheetList();
 renderPartList();
